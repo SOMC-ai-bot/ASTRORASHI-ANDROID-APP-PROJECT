@@ -5,11 +5,7 @@ import {
   Home,
   LayoutDashboard,
   PieChart,
-  Heart,
-  Calendar,
   Sparkles,
-  Crown,
-  Calculator,
 } from 'lucide-react';
 import { GlowingOrb } from '@/components/ai/GlowingOrb';
 import { useI18n } from '@/lib/i18n/i18n-context';
@@ -38,8 +34,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) 
   const { t } = useI18n();
   const { isAuthenticated } = useAuth();
 
-  const isHomeOrDashboardActive =
-    activeTab === 'home' || activeTab === 'dashboard' || activeTab === 'discover';
+  const isDashboardActive = activeTab === 'dashboard';
+  const isHomeActive = activeTab === 'home' || activeTab === 'discover';
 
   return (
     <nav
@@ -65,7 +61,30 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) 
       }}
       className="safe-bottom"
     >
-      {/* 1. Home / Dashboard */}
+      {/* 1. Home */}
+      <button
+        onClick={() => onTabChange('home')}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '4px',
+          background: 'none',
+          border: 'none',
+          cursor: 'pointer',
+          flex: 1,
+          color: isHomeActive ? '#11A8EB' : '#8E95A3',
+          transition: 'all 160ms ease',
+          padding: '6px 2px',
+        }}
+      >
+        <Home size={22} strokeWidth={isHomeActive ? 2.4 : 1.7} />
+        <span style={{ fontSize: '11px', fontWeight: isHomeActive ? 700 : 500, letterSpacing: '0.01em' }}>
+          Home
+        </span>
+      </button>
+
+      {/* 2. Dashboard */}
       <button
         onClick={() => onTabChange(isAuthenticated ? 'dashboard' : 'home')}
         style={{
@@ -77,41 +96,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) 
           border: 'none',
           cursor: 'pointer',
           flex: 1,
-          color: isHomeOrDashboardActive ? '#11A8EB' : '#8E95A3',
+          color: isDashboardActive ? '#11A8EB' : '#8E95A3',
           transition: 'all 160ms ease',
           padding: '6px 2px',
         }}
       >
-        {isAuthenticated ? (
-          <LayoutDashboard size={22} strokeWidth={isHomeOrDashboardActive ? 2.4 : 1.7} />
-        ) : (
-          <Home size={22} strokeWidth={isHomeOrDashboardActive ? 2.4 : 1.7} />
-        )}
-        <span style={{ fontSize: '11px', fontWeight: isHomeOrDashboardActive ? 700 : 500, letterSpacing: '0.01em' }}>
-          {isAuthenticated ? 'Dashboard' : 'Home'}
-        </span>
-      </button>
-
-      {/* 2. Charts / Kundli */}
-      <button
-        onClick={() => onTabChange('charts')}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '4px',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          flex: 1,
-          color: activeTab === 'charts' ? '#11A8EB' : '#8E95A3',
-          transition: 'all 160ms ease',
-          padding: '6px 2px',
-        }}
-      >
-        <PieChart size={22} strokeWidth={activeTab === 'charts' ? 2.4 : 1.7} />
-        <span style={{ fontSize: '11px', fontWeight: activeTab === 'charts' ? 700 : 500, letterSpacing: '0.01em' }}>
-          Kundli
+        <LayoutDashboard size={22} strokeWidth={isDashboardActive ? 2.4 : 1.7} />
+        <span style={{ fontSize: '11px', fontWeight: isDashboardActive ? 700 : 500, letterSpacing: '0.01em' }}>
+          Dashboard
         </span>
       </button>
 
@@ -161,9 +153,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) 
         </span>
       </div>
 
-      {/* 4. Panchang / Tools */}
+      {/* 4. Charts / Kundli */}
       <button
-        onClick={() => onTabChange('panchang')}
+        onClick={() => onTabChange('charts')}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -173,14 +165,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) 
           border: 'none',
           cursor: 'pointer',
           flex: 1,
-          color: activeTab === 'panchang' ? '#11A8EB' : '#8E95A3',
+          color: activeTab === 'charts' ? '#11A8EB' : '#8E95A3',
           transition: 'all 160ms ease',
           padding: '6px 2px',
         }}
       >
-        <Calendar size={22} strokeWidth={activeTab === 'panchang' ? 2.4 : 1.7} />
-        <span style={{ fontSize: '11px', fontWeight: activeTab === 'panchang' ? 700 : 500, letterSpacing: '0.01em' }}>
-          Panchang
+        <PieChart size={22} strokeWidth={activeTab === 'charts' ? 2.4 : 1.7} />
+        <span style={{ fontSize: '11px', fontWeight: activeTab === 'charts' ? 700 : 500, letterSpacing: '0.01em' }}>
+          Kundli
         </span>
       </button>
 

@@ -20,6 +20,8 @@ import {
   Download,
 } from 'lucide-react';
 import { downloadReportAsPDF } from '@/lib/utils/report-export';
+import { InlineAdaptiveBanner } from '@/components/ads/InlineAdaptiveBanner';
+import { AdsManager } from '@/lib/ads/ads-manager';
 
 interface ReportViewerProps {
   report: AstrologyReport;
@@ -266,7 +268,14 @@ export const ReportViewer: React.FC<ReportViewerProps> = ({ report, onBack }) =>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => downloadReportAsPDF(report)}
+            onClick={() => {
+              AdsManager.setProtectedFlow('pdf_export', true);
+              try {
+                downloadReportAsPDF(report);
+              } finally {
+                setTimeout(() => AdsManager.setProtectedFlow('pdf_export', false), 1800);
+              }
+            }}
             icon={<Download size={14} />}
           >
             Download Clean A4 PDF
@@ -562,6 +571,13 @@ export const ReportViewer: React.FC<ReportViewerProps> = ({ report, onBack }) =>
           </div>
         </Card>
       )}
+
+      {/* Single Inline Adaptive Banner inside long-scrolling report (Free users only, hidden in PDF/print) */}
+      <InlineAdaptiveBanner
+        screen="report_viewer"
+        slotKey={`report_${report.id}`}
+        className="no-print"
+      />
 
       {/* Bottom CTA to Specialist Astrologer */}
       <Card

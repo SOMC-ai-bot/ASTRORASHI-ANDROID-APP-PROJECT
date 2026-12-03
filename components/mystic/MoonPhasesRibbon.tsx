@@ -49,9 +49,11 @@ function getMoonPhaseData(date: Date = new Date()) {
   };
 }
 
+const INITIAL_MOON_EPOCH = new Date(Date.UTC(2025, 0, 1, 0, 0, 0));
+
 export const MoonPhasesRibbon: React.FC = () => {
-  const [currentDate, setCurrentDate] = useState<Date>(new Date());
-  const [lunarData, setLunarData] = useState(() => getMoonPhaseData(new Date()));
+  const [currentDate, setCurrentDate] = useState<Date>(INITIAL_MOON_EPOCH);
+  const [lunarData, setLunarData] = useState(() => getMoonPhaseData(INITIAL_MOON_EPOCH));
   const [selectedPhaseIdx, setSelectedPhaseIdx] = useState<number | null>(null);
 
   useEffect(() => {

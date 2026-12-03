@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/Badge';
 import { useSubscription } from '@/lib/state/subscription-context';
 import { useAuth } from '@/lib/state/auth-context';
 import { BillingCycle, PlanTier } from '@/types';
-import { Crown, CheckCircle2, ShieldCheck, Lock, Sparkles } from 'lucide-react';
+import { Crown, CheckCircle2, ShieldCheck, Lock, Ban, AlertCircle, RotateCcw } from 'lucide-react';
+import { PLAY_BILLING_CONFIG } from '@/lib/subscription/play-billing-config';
 
 interface UpgradeSheetProps {
   isOpen: boolean;
@@ -22,13 +23,30 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
   requiredFeature,
 }) => {
   const { user } = useAuth();
-  const { subscribeToPlan, switchToFreePlan } = useSubscription();
+  const {
+    adFreePurchased,
+    playCatalog,
+    billingNotice,
+    clearBillingNotice,
+    subscribeToPlan,
+    purchaseRemoveAds,
+    restorePurchases,
+    switchToFreePlan,
+  } = useSubscription();
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [processingTier, setProcessingTier] = useState<PlanTier | null>(null);
+  const [isRemovingAds, setIsRemovingAds] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [restoreNote, setRestoreNote] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
+  const removeAdsPriceLabel =
+    playCatalog?.removeAdsPrice || PLAY_BILLING_CONFIG.REMOVE_ADS_PRODUCT.fallbackFormattedPrice;
+
   const handleSubscribe = async (tier: PlanTier) => {
+    clearBillingNotice();
+    setRestoreNote(null);
     setProcessingTier(tier);
     try {
       if (tier === 'free') {
@@ -36,14 +54,45 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
         onClose();
         return;
       }
-      const success = await subscribeToPlan(tier, billingCycle, 'UPI');
+      const success = await subscribeToPlan(tier, billingCycle, 'GooglePlay');
       if (success) {
         onClose();
       }
     } catch (err: any) {
-      console.error('[Razorpay Direct Upgrade Error]', err);
+      console.error('[Subscription Upgrade Error]', err);
     } finally {
       setProcessingTier(null);
+    }
+  };
+
+  const handleRemoveAds = async () => {
+    clearBillingNotice();
+    setRestoreNote(null);
+    setIsRemovingAds(true);
+    try {
+      const res = await purchaseRemoveAds('GooglePlay');
+      if (res.success) {
+        onClose();
+      }
+    } finally {
+      setIsRemovingAds(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    clearBillingNotice();
+    setRestoreNote(null);
+    setIsRestoring(true);
+    try {
+      const ok = await restorePurchases();
+      if (ok) {
+        setRestoreNote('Google Play purchases restored!');
+        setTimeout(() => onClose(), 900);
+      } else {
+        setRestoreNote('No previous Google Play purchases found.');
+      }
+    } finally {
+      setIsRestoring(false);
     }
   };
 
@@ -96,10 +145,31 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                 <strong style={{ color: '#FFB800' }}>{requiredFeature}</strong> is a celestial feature available to Premium members.
               </>
             ) : (
-              'Choose your cosmic plan: enjoy free foundational astrology or elevate to unlimited celestial mastery.'
+              'Choose your cosmic plan: enjoy free foundational astrology or elevate to unlimited ad-free celestial mastery.'
             )}
           </p>
         </div>
+
+        {(billingNotice || restoreNote) && (
+          <div
+            style={{
+              width: '100%',
+              padding: '9px 12px',
+              borderRadius: '10px',
+              background: billingNotice ? 'rgba(239, 68, 68, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+              border: billingNotice ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(56, 189, 248, 0.4)',
+              color: billingNotice ? '#FCA5A5' : '#93C5FD',
+              fontSize: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '7px',
+            }}
+          >
+            <AlertCircle size={14} />
+            <span>{billingNotice || restoreNote}</span>
+          </div>
+        )}
 
         {/* Billing Cycle Toggle */}
         <div
@@ -173,7 +243,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <span style={{ fontSize: '15px', fontWeight: 800, color: '#FFFFFF' }}>Free Starter</span>
                 <span style={{ fontSize: '10px', background: 'rgba(255, 255, 255, 0.1)', color: '#CBD5E1', padding: '2px 8px', borderRadius: '10px', fontWeight: 800 }}>
-                  BASIC ACCESS
+                  {adFreePurchased ? 'AD-FREE' : 'BASIC ACCESS'}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '10px' }}>
@@ -183,7 +253,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11.5px', color: '#CBD5E1', marginBottom: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <CheckCircle2 size={13} color="#34D399" style={{ flexShrink: 0 }} />
-                  <span>Daily Horoscope & Panchang</span>
+                  <span>Daily Horoscope &amp; Panchang</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <CheckCircle2 size={13} color="#34D399" style={{ flexShrink: 0 }} />
@@ -195,7 +265,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94A3B8' }}>
                   <Lock size={13} color="#F59E0B" style={{ flexShrink: 0 }} />
-                  <span>PDF Downloads & Matching Locked</span>
+                  <span>PDF Downloads &amp; Matching Locked</span>
                 </div>
               </div>
             </div>
@@ -239,7 +309,9 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '10px' }}>
                 <span style={{ fontSize: '24px', fontWeight: 900, color: '#FFFFFF' }}>
-                  {billingCycle === 'yearly' ? '₹499' : '₹59'}
+                  {billingCycle === 'yearly'
+                    ? playCatalog?.premiumYearlyPrice || '₹499'
+                    : playCatalog?.premiumMonthlyPrice || '₹59'}
                 </span>
                 <span style={{ fontSize: '11px', color: '#94A3B8' }}>
                   /{billingCycle === 'yearly' ? 'year' : 'month'}
@@ -253,7 +325,11 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11.5px', color: '#E2E8F0', marginBottom: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <CheckCircle2 size={13} color="#C084FC" style={{ flexShrink: 0 }} />
-                  <span>Unlimited AI Astrologer Chat & All Modes</span>
+                  <span>100% Ad-Free Experience (Zero Ads)</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <CheckCircle2 size={13} color="#C084FC" style={{ flexShrink: 0 }} />
+                  <span>Unlimited AI Astrologer Chat &amp; All Modes</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <CheckCircle2 size={13} color="#C084FC" style={{ flexShrink: 0 }} />
@@ -265,11 +341,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <CheckCircle2 size={13} color="#C084FC" style={{ flexShrink: 0 }} />
-                  <span>All 33+ Astrology Tools & Calculators</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <CheckCircle2 size={13} color="#C084FC" style={{ flexShrink: 0 }} />
-                  <span>All 10 Stored Astrological Dossiers</span>
+                  <span>All 33+ Astrology Tools &amp; 10 Reports</span>
                 </div>
               </div>
             </div>
@@ -279,7 +351,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
               size="md"
               fullWidth
               loading={processingTier === 'premium'}
-              disabled={processingTier !== null}
+              disabled={processingTier !== null || isRemovingAds}
               onClick={() => handleSubscribe('premium')}
               style={{
                 background: 'linear-gradient(135deg, #A855F7 0%, #7C3AED 100%)',
@@ -288,15 +360,72 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                 border: 'none',
               }}
             >
-              <span>{processingTier === 'premium' ? 'Opening Razorpay...' : isPremiumActive ? '✓ Current Plan' : 'Upgrade to Premium'}</span>
+              <span>{processingTier === 'premium' ? 'Activating Plan...' : isPremiumActive ? '✓ Current Plan' : 'Upgrade to Premium'}</span>
             </Button>
           </div>
         </div>
 
-        {/* Security guarantee line */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>
-          <ShieldCheck size={14} color="#34D399" />
-          <span>Direct Razorpay Gateway • 256-Bit SSL Encrypted • Instant Activation</span>
+        {/* Compact One-Time Ad Removal Option for Free Users */}
+        {!isPremiumActive && !adFreePurchased && (
+          <div
+            style={{
+              width: '100%',
+              padding: '10px 14px',
+              borderRadius: '12px',
+              background: 'rgba(56, 189, 248, 0.08)',
+              border: '1px solid rgba(56, 189, 248, 0.28)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Ban size={15} color="#38BDF8" />
+              <span style={{ fontSize: '12px', color: '#E2E8F0', fontWeight: 600 }}>
+                Just want zero ads? <strong style={{ color: '#FFFFFF' }}>Remove Ads Forever</strong> ({removeAdsPriceLabel} one-time)
+              </span>
+            </div>
+            <Button
+              variant="blue"
+              size="sm"
+              loading={isRemovingAds}
+              disabled={processingTier !== null || isRemovingAds}
+              onClick={handleRemoveAds}
+            >
+              {isRemovingAds ? 'Opening Play...' : `Remove Ads (${removeAdsPriceLabel})`}
+            </Button>
+          </div>
+        )}
+
+        {/* Security guarantee & restore line */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '12px', fontSize: '11px', color: '#94A3B8', marginTop: '2px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <ShieldCheck size={14} color="#34D399" />
+            Google Play Billing • Instant Activation
+          </span>
+          <button
+            type="button"
+            disabled={isRestoring}
+            onClick={handleRestore}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              background: 'none',
+              border: 'none',
+              color: '#CBD5E1',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            <RotateCcw size={12} />
+            <span>{isRestoring ? 'Restoring...' : 'Restore Purchases'}</span>
+          </button>
         </div>
 
         <Button variant="ghost" size="sm" onClick={onClose} style={{ color: 'var(--text-muted)', fontSize: '12px' }}>

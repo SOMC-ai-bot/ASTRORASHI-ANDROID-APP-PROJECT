@@ -63,6 +63,10 @@ export interface UserProfile extends BirthProfile {
   avatarUrl?: string;
   isPremium: boolean; // true if basic or premium
   planTier: PlanTier;
+  adFreePurchased?: boolean;
+  adFreeProductId?: string;
+  adFreePurchaseToken?: string;
+  adFreePurchasedAt?: string;
   createdAt: string;
 }
 
@@ -359,7 +363,20 @@ export type SubscriptionStatus =
   | 'past_due'
   | 'paused'
   | 'cancelled'
-  | 'expired';
+  | 'expired'
+  | 'refunded';
+
+export type EntitlementVerificationState = 'UNKNOWN' | 'ACTIVE' | 'INACTIVE';
+
+export interface VerifiedEntitlementResult {
+  state: EntitlementVerificationState;
+  isPremiumActive: boolean;
+  hasAdFreeIap?: boolean;
+  hasActiveSubscription?: boolean;
+  reason: string;
+  verifiedAt: string;
+  expiresAt?: string | null;
+}
 
 export interface UserSubscription {
   id: string;
@@ -374,11 +391,14 @@ export interface UserSubscription {
   currency: '₹';
   amount: number;
   paymentMethod: string;
+  playPurchaseToken?: string;
+  playProductId?: string;
+  verifiedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export type PaymentMethodType = 'UPI' | 'Card' | 'NetBanking' | 'Wallet';
+export type PaymentMethodType = 'UPI' | 'Card' | 'NetBanking' | 'Wallet' | 'GooglePlay';
 
 export type PaymentStatus =
   | 'created'
@@ -399,7 +419,7 @@ export interface PaymentTransaction {
   currency: '₹';
   method: PaymentMethodType;
   status: PaymentStatus;
-  provider: 'Razorpay' | 'UPI_Direct';
+  provider: 'Direct' | 'UPI_Direct';
   invoiceId: string;
   createdAt: string;
 }

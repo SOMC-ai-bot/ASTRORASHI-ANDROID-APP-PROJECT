@@ -8,6 +8,7 @@ import { calculateAshtakootMatching } from '@/lib/astrology-engine/matching';
 import { generateFullNatalChart } from '@/lib/astrology-engine/chart';
 import { NorthIndianChart } from '@/components/charts/NorthIndianChart';
 import { generateKundliMatchPDF } from '@/lib/utils/kundli-match-pdf';
+import { AdsManager } from '@/lib/ads/ads-manager';
 import {
   Heart,
   Sparkles,
@@ -310,47 +311,52 @@ export const KundliMatchingScreen: React.FC<KundliMatchingScreenProps> = ({
       return;
     }
 
-    generateKundliMatchPDF({
-      partnerA: {
-        name: partnerA.name,
-        birthDate: partnerA.birthDate,
-        birthTime: partnerA.birthTime,
-        birthPlace: partnerA.birthPlace,
-        ascendant: chartA.ascendant ? `${chartA.ascendant.sign} (${chartA.ascendant.degree.toFixed(2)}°)` : undefined,
-        moonSign: matchResult.personA.moonSign,
-        nakshatra: matchResult.personA.nakshatra,
-        pada: matchResult.personA.pada,
-        isManglik: isManglikA,
-        marsHouse: marsA?.house,
-      },
-      partnerB: {
-        name: partnerB.name,
-        birthDate: partnerB.birthDate,
-        birthTime: partnerB.birthTime,
-        birthPlace: partnerB.birthPlace,
-        ascendant: chartB.ascendant ? `${chartB.ascendant.sign} (${chartB.ascendant.degree.toFixed(2)}°)` : undefined,
-        moonSign: matchResult.personB.moonSign,
-        nakshatra: matchResult.personB.nakshatra,
-        pada: matchResult.personB.pada,
-        isManglik: isManglikB,
-        marsHouse: marsB?.house,
-      },
-      totalScore: matchResult.totalScore,
-      percentage: matchResult.percentage,
-      verdict: matchResult.traditionalCompatibilityVerdict,
-      kootas: matchResult.kootas,
-      doshas: {
-        nadiDosha: matchResult.doshaChecks.nadiDosha,
-        bhakootDosha: matchResult.doshaChecks.bhakootDosha,
-        manglikSymmetry: isManglikA === isManglikB ? 'Balanced (Both matched in Mars intensity)' : 'Asymmetric (Spiritual harmonization advised)',
-      },
-      strengths: matchResult.relationshipStrengths,
-      remedies: [
-        'Shiva-Parvati Puja: Chanting Om Namah Shivaya together on Mondays fosters deep emotional resilience.',
-        'Friday Venus Charity: Offering white sweets or flowers in temple strengthens marital longevity.',
-        'Mutual Dialogue: Always resolve differences before sunset; open communication supersedes technical afflictions.',
-      ],
-    });
+    AdsManager.setProtectedFlow('pdf_export', true);
+    try {
+      generateKundliMatchPDF({
+        partnerA: {
+          name: partnerA.name,
+          birthDate: partnerA.birthDate,
+          birthTime: partnerA.birthTime,
+          birthPlace: partnerA.birthPlace,
+          ascendant: chartA.ascendant ? `${chartA.ascendant.sign} (${chartA.ascendant.degree.toFixed(2)}°)` : undefined,
+          moonSign: matchResult.personA.moonSign,
+          nakshatra: matchResult.personA.nakshatra,
+          pada: matchResult.personA.pada,
+          isManglik: isManglikA,
+          marsHouse: marsA?.house,
+        },
+        partnerB: {
+          name: partnerB.name,
+          birthDate: partnerB.birthDate,
+          birthTime: partnerB.birthTime,
+          birthPlace: partnerB.birthPlace,
+          ascendant: chartB.ascendant ? `${chartB.ascendant.sign} (${chartB.ascendant.degree.toFixed(2)}°)` : undefined,
+          moonSign: matchResult.personB.moonSign,
+          nakshatra: matchResult.personB.nakshatra,
+          pada: matchResult.personB.pada,
+          isManglik: isManglikB,
+          marsHouse: marsB?.house,
+        },
+        totalScore: matchResult.totalScore,
+        percentage: matchResult.percentage,
+        verdict: matchResult.traditionalCompatibilityVerdict,
+        kootas: matchResult.kootas,
+        doshas: {
+          nadiDosha: matchResult.doshaChecks.nadiDosha,
+          bhakootDosha: matchResult.doshaChecks.bhakootDosha,
+          manglikSymmetry: isManglikA === isManglikB ? 'Balanced (Both matched in Mars intensity)' : 'Asymmetric (Spiritual harmonization advised)',
+        },
+        strengths: matchResult.relationshipStrengths,
+        remedies: [
+          'Shiva-Parvati Puja: Chanting Om Namah Shivaya together on Mondays fosters deep emotional resilience.',
+          'Friday Venus Charity: Offering white sweets or flowers in temple strengthens marital longevity.',
+          'Mutual Dialogue: Always resolve differences before sunset; open communication supersedes technical afflictions.',
+        ],
+      });
+    } finally {
+      setTimeout(() => AdsManager.setProtectedFlow('pdf_export', false), 1500);
+    }
 
     setDownloadSuccess(true);
     setTimeout(() => setDownloadSuccess(false), 2500);

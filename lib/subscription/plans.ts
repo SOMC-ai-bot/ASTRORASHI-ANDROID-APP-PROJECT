@@ -43,6 +43,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     consultantLimit: 4,
     consultationDurationLimitMinutes: null, // Unlimited
     features: [
+      '100% Ad-Free Experience (Zero Banners & Interstitials)',
       'Everything Unlimited & 100% Accessible (No Restrictions)',
       'Unlimited Astrologer Chat & All Specialist Modes',
       'Advanced Sidereal & Tropical Natal Suite',

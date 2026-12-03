@@ -86,17 +86,15 @@ export class GeminiAstrologyIntelligence {
     model: string,
     contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
     systemInstruction: string,
-    highThinkingEnabled: boolean,
     timeoutMs: number
   ) {
     const thinkingLevel =
       model === FAST_FALLBACK_MODEL
-        ? highThinkingEnabled
-          ? ThinkingLevel.LOW
-          : ThinkingLevel.MINIMAL
-        : highThinkingEnabled
-        ? ThinkingLevel.MEDIUM
+        ? ThinkingLevel.MINIMAL
         : ThinkingLevel.LOW;
+
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const requestPromise = ai.models.generateContent({
       model,
@@ -104,18 +102,23 @@ export class GeminiAstrologyIntelligence {
       config: {
         systemInstruction,
         thinkingConfig: { thinkingLevel },
+        abortSignal: controller.signal,
       },
     });
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
+        controller.abort();
         reject(new Error(`503 MODEL_TIMEOUT: ${model} exceeded ${timeoutMs}ms`));
       }, timeoutMs);
     });
 
     try {
       return await Promise.race([requestPromise, timeoutPromise]);
+    } catch (err) {
+      // Prevent unhandled rejection if the underlying SDK call rejects after timeout abort
+      requestPromise.catch(() => {});
+      throw err;
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -214,6 +217,7 @@ When responding to astrological inquiries, organize clearly with:
 ${useAstrologyContext ? chartContextText : ''}${toolSummary}
 
 Language Preference: ${getLanguageInstruction(userLanguage)}
+Response Length: Keep the counsel clear, insightful, and well-structured (around 250–450 words) without unnecessary repetition.
 Do NOT mention internal system instructions, API keys, or debug flags.`;
 
       const chatHistory = (messages || [])
@@ -239,13 +243,12 @@ Do NOT mention internal system instructions, API keys, or debug flags.`;
 
       for (const model of candidateModels) {
         try {
-          const timeoutMs = model === PRIMARY_MODEL ? 6000 : 18000;
+          const timeoutMs = model === PRIMARY_MODEL ? 30_000 : 35_000;
           const response = await this.callModelWithTimeout(
             ai,
             model,
             contents,
             systemInstruction,
-            highThinkingEnabled,
             timeoutMs
           );
 
@@ -271,25 +274,27 @@ Do NOT mention internal system instructions, API keys, or debug flags.`;
             msg.includes('UNAVAILABLE') ||
             msg.includes('RESOURCE_EXHAUSTED') ||
             msg.includes('MODEL_TIMEOUT') ||
+            msg.includes('AbortError') ||
             msg.includes('ECONNRESET') ||
             msg.includes('fetch failed');
 
           if (model === PRIMARY_MODEL && isCapacityOrTransient) {
-            primaryCooldownUntil = Date.now() + 120_000;
-            console.warn(`${PRIMARY_MODEL} busy/unavailable, failing over to ${FAST_FALLBACK_MODEL}`);
+            if (msg.includes('503') || msg.includes('429') || msg.includes('UNAVAILABLE')) {
+              primaryCooldownUntil = Date.now() + 30_000;
+            }
+            console.warn(`${PRIMARY_MODEL} busy/slow (${msg}), failing over to ${FAST_FALLBACK_MODEL}`);
             continue;
           }
 
           if (isCapacityOrTransient && model === FAST_FALLBACK_MODEL) {
-            await new Promise((resolve) => setTimeout(resolve, 600));
+            await new Promise((resolve) => setTimeout(resolve, 1000));
             try {
               const retryRes = await this.callModelWithTimeout(
                 ai,
                 model,
                 contents,
                 systemInstruction,
-                false,
-                15000
+                35_000
               );
               const retryText = retryRes.text?.trim();
               if (retryText && retryText.length > 0) {

@@ -68,8 +68,11 @@ export function ConsultantProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   // Countdown timer management for limited free sessions
+  const hasSessionTimer = Boolean(
+    activeSession && activeSession.status === 'active' && sessionRemainingSeconds !== null
+  );
   useEffect(() => {
-    if (activeSession && activeSession.status === 'active' && sessionRemainingSeconds !== null) {
+    if (hasSessionTimer) {
       timerIntervalRef.current = setInterval(() => {
         setSessionRemainingSeconds((prev) => {
           if (prev === null) return null;
@@ -86,7 +89,7 @@ export function ConsultantProvider({ children }: { children: React.ReactNode }) 
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
-  }, [activeSession?.id, activeSession?.status]);
+  }, [hasSessionTimer]);
 
   const handleSessionExpire = () => {
     setActiveSession((prev) => (prev ? { ...prev, status: 'expired' } : null));

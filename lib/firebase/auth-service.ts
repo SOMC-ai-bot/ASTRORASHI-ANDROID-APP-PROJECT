@@ -5,10 +5,18 @@ import {
   signOut,
   updateProfile,
   onAuthStateChanged,
+  deleteUser,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  EmailAuthProvider,
   User as FirebaseUser,
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from './config';
-import { saveUserProfileToFirestore, getUserProfileFromFirestore } from './firestore-service';
+import {
+  saveUserProfileToFirestore,
+  getUserProfileFromFirestore,
+  deleteUserDataFromFirestore,
+} from './firestore-service';
 import { UserProfile, BirthProfile } from '@/types';
 
 export interface AuthResult {
@@ -41,7 +49,14 @@ export function formatFirebaseAuthError(error: any): string {
     case 'auth/configuration-not-found':
       return 'Firebase Authentication is not yet enabled in your Firebase Console (astronex-e7413). Go to console.firebase.google.com -> Authentication -> Sign-in method to enable Email/Password & Google.';
     case 'auth/unauthorized-domain':
-      return 'This domain or port (e.g., localhost) is not authorized in Firebase Console. Please add it to Authentication -> Settings -> Authorized domains in your Firebase Console.';
+    case 'auth/unauthorized-continue-uri': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return `Domain "${host}" is not yet authorized in Firebase Console (astronex-e7413). Add "${host}" under Authentication -> Settings -> Authorized domains.`;
+    }
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked by the browser. Please allow popups for this site or use Email & Password sign-in below.';
+    case 'auth/api-key-not-valid':
+      return 'Firebase API key validation failed. Please verify project configuration.';
     case 'auth/popup-closed-by-user':
       return 'Sign-in popup was closed before completing verification.';
     case 'auth/cancelled-popup-request':
@@ -51,6 +66,10 @@ export function formatFirebaseAuthError(error: any): string {
     default:
       if (typeof error?.message === 'string' && error.message.includes('CONFIGURATION_NOT_FOUND')) {
         return 'Firebase Authentication is not yet enabled in your Firebase Console (astronex-e7413). Go to console.firebase.google.com -> Authentication -> Sign-in method to enable Email/Password & Google.';
+      }
+      if (typeof error?.message === 'string' && error.message.includes('UNAUTHORIZED_DOMAIN')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        return `Domain "${host}" is not yet authorized in Firebase Console (astronex-e7413). Add "${host}" under Authentication -> Settings -> Authorized domains.`;
       }
       return error?.message || 'Authentication error. Please try again.';
   }
@@ -285,6 +304,91 @@ export async function firebaseSignOut(): Promise<void> {
     } catch (e) {
       console.warn('Firebase signOut error:', e);
     }
+  }
+}
+
+export type FirebaseAuthProviderKind = 'password' | 'google.com' | 'other';
+
+export interface DeleteAccountResult {
+  success: boolean;
+  requiresReauth?: boolean;
+  authProvider?: FirebaseAuthProviderKind;
+  error?: string;
+}
+
+export function getCurrentFirebaseAuthProvider(): FirebaseAuthProviderKind | null {
+  if (!isFirebaseConfigured || !auth?.currentUser) return null;
+  const providers = auth.currentUser.providerData || [];
+  if (providers.some((p) => p.providerId === 'google.com')) return 'google.com';
+  if (providers.some((p) => p.providerId === 'password')) return 'password';
+  return 'other';
+}
+
+/**
+ * Permanently delete the signed-in Firebase user and their Firestore records.
+ * Handles recent-login verification cleanly before removing cloud records.
+ */
+export async function firebaseDeleteAccount(options?: {
+  password?: string;
+  reauthWithGoogle?: boolean;
+  firestoreUserId?: string;
+}): Promise<DeleteAccountResult> {
+  if (!isFirebaseConfigured || !auth?.currentUser) {
+    if (options?.firestoreUserId) {
+      await deleteUserDataFromFirestore(options.firestoreUserId).catch(() => false);
+    }
+    return { success: true };
+  }
+
+  const currentUser = auth.currentUser;
+  const authProvider = getCurrentFirebaseAuthProvider() || 'other';
+
+  try {
+    // Re-authenticate first if credentials were provided
+    if (options?.password && currentUser.email) {
+      const cred = EmailAuthProvider.credential(currentUser.email, options.password);
+      await reauthenticateWithCredential(currentUser, cred);
+    } else if (options?.reauthWithGoogle) {
+      await reauthenticateWithPopup(currentUser, googleProvider);
+    } else {
+      // Proactively detect stale sign-in (> 4 min) so we don't wipe Firestore before auth deletion succeeds
+      const lastSignInMs = currentUser.metadata?.lastSignInTime
+        ? new Date(currentUser.metadata.lastSignInTime).getTime()
+        : 0;
+      const ageMs = Date.now() - lastSignInMs;
+      if (lastSignInMs > 0 && ageMs > 4 * 60 * 1000 && (authProvider === 'password' || authProvider === 'google.com')) {
+        return {
+          success: false,
+          requiresReauth: true,
+          authProvider,
+          error: 'For your security, please verify your recent sign-in before deleting your account.',
+        };
+      }
+    }
+
+    // Delete Firestore records while user is still authenticated
+    await deleteUserDataFromFirestore(currentUser.uid).catch(() => false);
+    if (options?.firestoreUserId && options.firestoreUserId !== currentUser.uid) {
+      await deleteUserDataFromFirestore(options.firestoreUserId).catch(() => false);
+    }
+
+    // Delete the Firebase Authentication user record
+    await deleteUser(currentUser);
+    return { success: true, authProvider };
+  } catch (error: any) {
+    if (error?.code === 'auth/requires-recent-login') {
+      return {
+        success: false,
+        requiresReauth: true,
+        authProvider,
+        error: 'For your security, please verify your credentials again before deleting your account.',
+      };
+    }
+    return {
+      success: false,
+      authProvider,
+      error: formatFirebaseAuthError(error),
+    };
   }
 }
 

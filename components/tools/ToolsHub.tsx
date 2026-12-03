@@ -12,6 +12,8 @@ import { useAuth } from '@/lib/state/auth-context';
 import { useSubscription } from '@/lib/state/subscription-context';
 import { POPULAR_CITIES, CityLocation } from '@/lib/astrology-engine/location-service';
 import { AstrologyResultObject } from '@/types';
+import { InlineAdaptiveBanner } from '@/components/ads/InlineAdaptiveBanner';
+import { AdsManager } from '@/lib/ads/ads-manager';
 import {
   Sparkles,
   Search,
@@ -491,6 +493,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ onAskAI, onNavigateTab }) =>
   const [activeResult, setActiveResult] = useState<AstrologyResultObject | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [completedFreeToolId, setCompletedFreeToolId] = useState<string | null>(null);
 
   const filteredTools = ASTROLOGY_TOOLS.filter((t) => {
     const matchesCategory = activeCategory === 'All Tools' || t.category === activeCategory;
@@ -1364,6 +1367,9 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ onAskAI, onNavigateTab }) =>
       }
 
       setActiveResult(resObj);
+      if (accessibleFreeTools.includes(toolId)) {
+        setCompletedFreeToolId(toolId);
+      }
     } catch (err: any) {
       setErrorMessage(err?.message || 'Calculation encountered an error.');
     } finally {
@@ -1383,6 +1389,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ onAskAI, onNavigateTab }) =>
     setActiveToolId(toolId);
     setModalInitialTab(initialTab);
     setActiveResult(null); // Clear previous results so calculation is fresh
+    setCompletedFreeToolId(null);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1491,9 +1498,17 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ onAskAI, onNavigateTab }) =>
     return (
       <UniversalToolModal
         onClose={() => {
+          const finishedTool = completedFreeToolId;
           setActiveToolId(null);
+          setCompletedFreeToolId(null);
           if (typeof window !== 'undefined') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          if (finishedTool) {
+            void AdsManager.showInterstitialAfterCompletion(
+              'tools',
+              `tool_complete:${finishedTool}`
+            );
           }
         }}
         toolTitle={selectedToolDef.title}
@@ -1788,6 +1803,9 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ onAskAI, onNavigateTab }) =>
           </Card>
         ))}
       </div>
+
+      {/* Inline Adaptive Banner (Free users only, collapses to 0px when Premium/offline) */}
+      <InlineAdaptiveBanner screen="tools" slotKey="tools_hub_footer" />
     </div>
   );
 };

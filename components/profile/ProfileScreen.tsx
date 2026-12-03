@@ -13,6 +13,8 @@ import { useSubscription } from '@/lib/state/subscription-context';
 import { LocationPicker } from '@/components/tools/LocationPicker';
 import { ProfilesManagerModal } from './ProfilesManagerModal';
 import { SavedCalculationsModal } from './SavedCalculationsModal';
+import { DeleteAccountModal } from './DeleteAccountModal';
+import { ConsentManager } from '@/lib/ads/consent-manager';
 import {
   Calendar,
   Clock,
@@ -28,7 +30,13 @@ import {
   Camera,
   Upload,
   Check,
+  ShieldCheck,
+  Trash2,
+  AlertTriangle,
+  LogIn,
 } from 'lucide-react';
+
+import { PLAY_BILLING_CONFIG } from '@/lib/subscription/play-billing-config';
 
 interface ProfileScreenProps {
   onOpenPremium: () => void;
@@ -41,8 +49,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onOpenManageSubscription,
   onOpenAuth,
 }) => {
-  const { user, updateUserBirthDetails, updateUserProfile, resetDemoData } = useAuth();
-  const { currentPlan } = useSubscription();
+  const { user, isAuthenticated, updateUserProfile, resetDemoData } = useAuth();
+  const { currentPlan, adFreePurchased, hasAdFree, playCatalog } = useSubscription();
   const { activeProfile, saveProfile } = useAstrology();
   const { language, setLanguage, t } = useI18n();
 
@@ -56,6 +64,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [latitude, setLatitude] = useState(user.latitude || 28.6139);
   const [longitude, setLongitude] = useState(user.longitude || 77.209);
   const [timezone, setTimezone] = useState(user.timezone || 'Asia/Kolkata');
+  const [privacyOptionsRequired, setPrivacyOptionsRequired] = useState(() =>
+    ConsentManager.isPrivacyOptionsRequired()
+  );
+
+  React.useEffect(() => {
+    setPrivacyOptionsRequired(ConsentManager.isPrivacyOptionsRequired());
+    return ConsentManager.subscribe((status) => {
+      setPrivacyOptionsRequired(Boolean(status.privacyOptionsRequired));
+    });
+  }, []);
 
   // Keep local inputs synchronized if user profile updates externally
   React.useEffect(() => {
@@ -71,22 +89,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     if (user.timezone) setTimezone(user.timezone);
   }, [user.name, user.email, user.phone, user.gender, user.birthDate, user.birthTime, user.birthPlace, user.latitude, user.longitude, user.timezone]);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [confirmDemoReset, setConfirmDemoReset] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Modals state
   const [isProfilesModalOpen, setIsProfilesModalOpen] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      alert('Please upload an image smaller than 5MB.');
+      setUploadError('Please upload an image smaller than 5MB.');
       return;
     }
 
+    setUploadError(null);
     const reader = new FileReader();
     reader.onload = (event) => {
       const dataUrl = event.target?.result as string;
@@ -173,6 +195,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         onClose={() => setIsHistoryModalOpen(false)}
       />
 
+      <DeleteAccountModal
+        isOpen={isDeleteAccountOpen}
+        onClose={() => setIsDeleteAccountOpen(false)}
+      />
+
       {/* Hidden file input for photo upload */}
       <input
         type="file"
@@ -226,17 +253,27 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </div>
 
           <div style={{ flex: 1, minWidth: '220px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
               <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {user.name}
               </h3>
               <Badge variant={user.isPremium ? 'gold' : 'surface'} size="sm">
                 {currentPlan.name} Plan
               </Badge>
+              {adFreePurchased && !user.isPremium && (
+                <Badge variant="green" size="sm">
+                  Ad-Free
+                </Badge>
+              )}
             </div>
 
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '10px' }}>
-              {user.email} • {currentPlan.monthlyPrice === 0 ? 'Standard Access' : `₹${currentPlan.monthlyPrice}/mo (All Specialists Unlocked)`}
+              {user.email} •{' '}
+              {currentPlan.monthlyPrice === 0
+                ? adFreePurchased
+                  ? 'Standard Access (Ads Removed Forever)'
+                  : 'Standard Access'
+                : `${playCatalog?.premiumMonthlyPrice || `₹${currentPlan.monthlyPrice}`}/mo (All Specialists Unlocked • Ad-Free)`}
             </p>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -277,9 +314,43 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   padding: '6px 4px',
                 }}
               >
-                <span>{user.isPremium ? 'Change Subscription Plan' : 'Upgrade to Premium (₹59/mo)'}</span>
+                <span>
+                  {user.isPremium
+                    ? 'Change Subscription Plan'
+                    : hasAdFree
+                    ? `Upgrade to Premium (${playCatalog?.premiumMonthlyPrice || '₹59'}/mo)`
+                    : `Remove Ads (${playCatalog?.removeAdsPrice || PLAY_BILLING_CONFIG.REMOVE_ADS_PRODUCT.fallbackFormattedPrice}) or Go Premium`}
+                </span>
               </button>
+
+              {onOpenManageSubscription && (
+                <button
+                  type="button"
+                  onClick={onOpenManageSubscription}
+                  style={{
+                    background: 'rgba(168, 85, 247, 0.14)',
+                    border: '1px solid rgba(168, 85, 247, 0.35)',
+                    borderRadius: 'var(--radius-sm)',
+                    color: '#DDD6FE',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 10px',
+                  }}
+                >
+                  <CreditCard size={12} />
+                  <span>Manage Purchases</span>
+                </button>
+              )}
             </div>
+            {uploadError && (
+              <p style={{ fontSize: '12px', color: '#FCA5A5', marginTop: '8px' }}>
+                {uploadError}
+              </p>
+            )}
           </div>
         </div>
       </Card>
@@ -442,30 +513,190 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </div>
       </Card>
 
+      {/* Privacy & Ad Consent Options (Google UMP) */}
+      {privacyOptionsRequired && (
+        <Card variant="elevated" style={{ padding: '20px 24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <ShieldCheck size={18} color="var(--gold-primary)" />
+              <div>
+                <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  Privacy & Ad Consent Preferences
+                </h3>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  Review or update your Google advertising consent choices.
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void ConsentManager.showPrivacyOptionsForm();
+              }}
+            >
+              Manage Consent
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Account & Data Deletion Section */}
+      <Card
+        variant="elevated"
+        style={{
+          padding: '22px 24px',
+          borderRadius: '20px',
+          border: isAuthenticated
+            ? '1px solid rgba(239, 68, 68, 0.28)'
+            : '1px solid rgba(255, 255, 255, 0.08)',
+          background: isAuthenticated ? 'rgba(239, 68, 68, 0.05)' : '#12141A',
+        }}
+      >
+        {isAuthenticated ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', maxWidth: '640px' }}>
+              <div
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
+                  backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <AlertTriangle size={18} color="#F87171" />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '15.5px', fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
+                  Account &amp; Data Deletion
+                </h3>
+                <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '4px', lineHeight: 1.5 }}>
+                  Permanently delete your AstroRashi account, saved birth profiles, calculation history, reports, and AI conversations from this device and cloud storage.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              icon={<Trash2 size={14} />}
+              onClick={() => setIsDeleteAccountOpen(true)}
+              style={{
+                backgroundColor: 'rgba(220, 38, 38, 0.16)',
+                border: '1px solid rgba(239, 68, 68, 0.45)',
+                color: '#FCA5A5',
+                fontWeight: 700,
+              }}
+            >
+              Delete Account
+            </Button>
+          </div>
+        ) : (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '14px',
+            }}
+          >
+            <div>
+              <h3 style={{ fontSize: '15.5px', fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
+                Signed Out (Guest Mode)
+              </h3>
+              <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                Sign in or create an account to synchronize your birth charts and manage account settings.
+              </p>
+            </div>
+            {onOpenAuth && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={<LogIn size={14} />}
+                onClick={onOpenAuth}
+              >
+                Sign In / Create Account
+              </Button>
+            )}
+          </div>
+        )}
+      </Card>
+
       {/* 6. Demo Data Reset */}
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <button
-          onClick={() => {
-            if (confirm('Reset all demo data and restore initial mock profile?')) {
-              resetDemoData();
-              window.location.reload();
-            }
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            background: 'none',
-            border: 'none',
-            color: 'var(--text-muted)',
-            fontSize: '13px',
-            cursor: 'pointer',
-            padding: '8px 16px',
-          }}
-        >
-          <RotateCcw size={14} />
-          <span>Reset Sample Demo Data</span>
-        </button>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+        {!confirmDemoReset ? (
+          <button
+            type="button"
+            onClick={() => setConfirmDemoReset(true)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              background: 'none',
+              border: 'none',
+              color: 'var(--text-muted)',
+              fontSize: '13px',
+              cursor: 'pointer',
+              padding: '8px 16px',
+            }}
+          >
+            <RotateCcw size={14} />
+            <span>Reset Sample Demo Data</span>
+          </button>
+        ) : (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 14px',
+              borderRadius: '10px',
+              backgroundColor: 'rgba(255, 255, 255, 0.04)',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+            }}
+          >
+            <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+              Restore initial sample profile?
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setConfirmDemoReset(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                resetDemoData();
+                setConfirmDemoReset(false);
+                window.location.reload();
+              }}
+            >
+              Confirm Reset
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

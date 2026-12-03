@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/state/auth-context';
 import { useAstrology } from '@/lib/state/astrology-context';
 import { useI18n } from '@/lib/i18n/i18n-context';
 import { generateFullBirthChartPDF } from '@/lib/utils/full-birth-chart-pdf';
+import { AdsManager } from '@/lib/ads/ads-manager';
 import {
   FileText,
   CheckCircle,
@@ -20,7 +21,6 @@ import {
 } from 'lucide-react';
 
 import { useSubscription } from '@/lib/state/subscription-context';
-import { paymentProvider } from '@/lib/subscription/payment-provider';
 
 interface BirthChartDownloadModalProps {
   isOpen: boolean;
@@ -34,13 +34,18 @@ export const BirthChartDownloadModal: React.FC<BirthChartDownloadModalProps> = (
   onOpenPricing,
 }) => {
   const { user } = useAuth();
-  const { subscribeToPlan, openUpgradeModal } = useSubscription();
+  const { openUpgradeModal } = useSubscription();
   const { natalChart, activeProfile } = useAstrology();
   const { language } = useI18n();
 
   const [isProcessing, setIsProcessing] = useState(false);
-  const [hasPaid, setHasPaid] = useState(false);
-  const [selectedMethod, setSelectedMethod] = useState<'upi' | 'card'>('upi');
+
+  React.useEffect(() => {
+    AdsManager.setProtectedFlow('birth_chart_download', isOpen || isProcessing);
+    return () => {
+      AdsManager.setProtectedFlow('birth_chart_download', false);
+    };
+  }, [isOpen, isProcessing]);
 
   if (!isOpen) return null;
 
@@ -53,34 +58,16 @@ export const BirthChartDownloadModal: React.FC<BirthChartDownloadModalProps> = (
       return;
     }
     setIsProcessing(true);
+    AdsManager.setProtectedFlow('pdf_export', true);
     setTimeout(() => {
-      generateFullBirthChartPDF(natalChart, activeProfile, language);
-      setIsProcessing(false);
-      onClose();
+      try {
+        generateFullBirthChartPDF(natalChart, activeProfile, language);
+      } finally {
+        setIsProcessing(false);
+        setTimeout(() => AdsManager.setProtectedFlow('pdf_export', false), 1500);
+        onClose();
+      }
     }, 600);
-  };
-
-  const handlePay80Rupees = async () => {
-    setIsProcessing(true);
-    try {
-      await paymentProvider.openRazorpayCheckout({
-        amountInRupees: 80,
-        name: 'Kundli Birth Chart PDF',
-        description: `Authentic 20+ page Vedic Horoscope PDF for ${activeProfile?.name || 'Seeker'}`,
-        userEmail: user?.email || undefined,
-        userPhone: user?.phone || undefined,
-        notes: {
-          item: 'birth_chart_pdf',
-          profileId: activeProfile?.id || '',
-        },
-      });
-      setHasPaid(true);
-      generateFullBirthChartPDF(natalChart, activeProfile, language);
-    } catch (err: any) {
-      console.warn('[Razorpay Chart Download]', err?.message || err);
-    } finally {
-      setIsProcessing(false);
-    }
   };
 
   return (

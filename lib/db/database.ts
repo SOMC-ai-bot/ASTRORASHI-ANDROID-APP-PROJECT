@@ -18,6 +18,10 @@ export interface DBUserAccount {
   zodiacSystem: ZodiacSystem;
   planTier: PlanTier;
   isPremium: boolean;
+  adFreePurchased?: boolean;
+  adFreeProductId?: string;
+  adFreePurchaseToken?: string;
+  adFreePurchasedAt?: string;
   avatarUrl?: string;
   createdAt: string;
   lastLoginAt: string;
@@ -287,6 +291,23 @@ export class AstroNexDatabase {
       console.error(e);
     }
     return users[idx];
+  }
+
+  public deleteUser(userId?: string, email?: string): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const normalizedEmail = email?.trim().toLowerCase();
+      const users = this.getUsers().filter((u) => {
+        if (userId && u.id === userId) return false;
+        if (normalizedEmail && u.email?.trim().toLowerCase() === normalizedEmail) return false;
+        return true;
+      });
+      localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+      this.clearSession();
+      localStorage.removeItem(STORAGE_CONSULTATIONS_KEY);
+    } catch (e) {
+      console.error('Failed to delete user from local database:', e);
+    }
   }
 
   // --- CONSULTATIONS & SESSIONS PERSISTENCE ---

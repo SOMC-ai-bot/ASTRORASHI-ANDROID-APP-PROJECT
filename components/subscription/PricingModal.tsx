@@ -8,7 +8,8 @@ import { BillingCycle, SubscriptionPlan } from '@/types';
 import { SUBSCRIPTION_PLANS } from '@/lib/subscription/plans';
 import { useSubscription } from '@/lib/state/subscription-context';
 import { useAuth } from '@/lib/state/auth-context';
-import { Check, Sparkles, Crown, Zap, Loader2 } from 'lucide-react';
+import { PLAY_BILLING_CONFIG } from '@/lib/subscription/play-billing-config';
+import { Check, Ban, RotateCcw, AlertCircle } from 'lucide-react';
 
 interface PricingModalProps {
   isOpen: boolean;
@@ -17,23 +18,71 @@ interface PricingModalProps {
 
 export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) => {
   const { user } = useAuth();
-  const { switchToFreePlan, subscribeToPlan } = useSubscription();
+  const {
+    adFreePurchased,
+    playCatalog,
+    billingNotice,
+    clearBillingNotice,
+    switchToFreePlan,
+    subscribeToPlan,
+    purchaseRemoveAds,
+    restorePurchases,
+  } = useSubscription();
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [isProcessingTier, setIsProcessingTier] = useState<string | null>(null);
+  const [isPurchasingRemoveAds, setIsPurchasingRemoveAds] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
+  const removeAdsPriceLabel =
+    playCatalog?.removeAdsPrice || PLAY_BILLING_CONFIG.REMOVE_ADS_PRODUCT.fallbackFormattedPrice;
+
   const handleChoosePlan = async (plan: SubscriptionPlan) => {
+    clearBillingNotice();
+    setStatusMessage(null);
     setIsProcessingTier(plan.tier);
     try {
-      const ok = await subscribeToPlan(plan.tier, billingCycle, 'UPI');
+      const ok = await subscribeToPlan(plan.tier, billingCycle, 'GooglePlay');
       if (ok) {
         onClose();
       }
     } catch (e) {
-      console.error('[Razorpay Direct Checkout Error]', e);
+      console.error('[Subscription Checkout Error]', e);
     } finally {
       setIsProcessingTier(null);
+    }
+  };
+
+  const handleRemoveAds = async () => {
+    clearBillingNotice();
+    setStatusMessage(null);
+    setIsPurchasingRemoveAds(true);
+    try {
+      const res = await purchaseRemoveAds('GooglePlay');
+      if (res.success) {
+        onClose();
+      }
+    } finally {
+      setIsPurchasingRemoveAds(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    clearBillingNotice();
+    setStatusMessage(null);
+    setIsRestoring(true);
+    try {
+      const ok = await restorePurchases();
+      if (ok) {
+        setStatusMessage('Purchases restored! Active entitlements have been applied.');
+        setTimeout(() => onClose(), 1000);
+      } else {
+        setStatusMessage('No active Google Play purchases found to restore.');
+      }
+    } finally {
+      setIsRestoring(false);
     }
   };
 
@@ -41,24 +90,43 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="✦ AstroNex Celestial Membership Plans"
+      title="✦ AstroRashi Plans & Ad Removal"
       maxWidth="1020px"
       size="xl"
       allowMaximize={true}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '22px', padding: '10px 4px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '10px 4px' }}>
         {/* Header */}
         <div style={{ textAlign: 'center', position: 'relative' }}>
           <span style={{ fontSize: '11px', fontWeight: 700, color: '#F5D061', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-            ✦ Unlock All 33+ Vedic Engines & Master Consultation
+            ✦ Go Ad-Free or Unlock All 33+ Vedic Engines
           </span>
           <h2 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', marginTop: '4px' }}>
             Choose Your Plan
           </h2>
           <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Personalized astrology and expert guidance crafted for you.
+            Remove ads permanently with a one-time Google Play purchase or upgrade to Premium for full access.
           </p>
         </div>
+
+        {(billingNotice || statusMessage) && (
+          <div
+            style={{
+              padding: '10px 14px',
+              borderRadius: '10px',
+              background: billingNotice ? 'rgba(239, 68, 68, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+              border: billingNotice ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(56, 189, 248, 0.4)',
+              color: billingNotice ? '#FCA5A5' : '#93C5FD',
+              fontSize: '12.5px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <AlertCircle size={15} />
+            <span>{billingNotice || statusMessage}</span>
+          </div>
+        )}
 
         {/* Billing Cycle Toggle */}
         <div
@@ -106,23 +174,30 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
           >
             <span>Yearly</span>
             <Badge variant="gold" size="sm">
-              Save 30% (₹499/yr)
+              Save 30% ({playCatalog?.premiumYearlyPrice || '₹499'}/yr)
             </Badge>
           </button>
         </div>
 
-        {/* 3 Indian Plan Cards Grid */}
+        {/* Plan Cards Grid */}
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))',
             gap: '16px',
-            marginTop: '8px',
+            marginTop: '4px',
           }}
         >
           {SUBSCRIPTION_PLANS.map((plan) => {
             const isCurrent = (plan.tier === 'free' && !user.isPremium) || (plan.tier === 'premium' && user.isPremium);
             const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+            const displayPrice =
+              plan.tier === 'premium' && playCatalog?.billingAvailable
+                ? billingCycle === 'yearly'
+                  ? playCatalog.premiumYearlyPrice || `₹${price}`
+                  : playCatalog.premiumMonthlyPrice || `₹${price}`
+                : `₹${price}`;
+
             const monthlyEquivalent = plan.monthlyPrice * 12;
             const savings =
               billingCycle === 'yearly' && plan.monthlyPrice > 0
@@ -172,7 +247,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
 
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '6px' }}>
                     <span style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      ₹{price}
+                      {displayPrice}
                     </span>
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                       {plan.monthlyPrice === 0 ? 'forever' : billingCycle === 'yearly' ? '/year' : '/month'}
@@ -232,13 +307,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
                       variant={isBasic ? 'primary' : 'gold'}
                       size="md"
                       loading={isProcessingTier === plan.tier}
-                      disabled={isProcessingTier !== null}
+                      disabled={isProcessingTier !== null || isPurchasingRemoveAds}
                       onClick={() => handleChoosePlan(plan)}
                       style={{ width: '100%' }}
                     >
                       <span>
                         {isProcessingTier === plan.tier
-                          ? 'Opening Razorpay...'
+                          ? 'Activating Plan...'
                           : `Choose ${plan.name} Tier`}
                       </span>
                     </Button>
@@ -247,6 +322,81 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
               </div>
             );
           })}
+        </div>
+
+        {/* One-Time Remove Ads Forever Option */}
+        <div
+          style={{
+            padding: '16px 20px',
+            borderRadius: 'var(--radius-lg)',
+            background: 'linear-gradient(135deg, rgba(14, 24, 42, 0.92) 0%, rgba(16, 18, 28, 0.96) 100%)',
+            border: adFreePurchased ? '1px solid #10B981' : '1px solid rgba(56, 189, 248, 0.35)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '14px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 280px' }}>
+            <Ban size={20} color={adFreePurchased ? '#34D399' : '#38BDF8'} style={{ flexShrink: 0 }} />
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '15px', fontWeight: 800, color: '#FFFFFF' }}>
+                  Remove Ads Forever
+                </span>
+                <Badge variant={adFreePurchased ? 'green' : 'surface'} size="sm">
+                  {adFreePurchased ? 'Active' : `One-Time IAP • ${removeAdsPriceLabel}`}
+                </Badge>
+              </div>
+              <p style={{ fontSize: '12px', color: '#94A3B8', margin: '3px 0 0' }}>
+                Disable all Interstitial &amp; Banner ads permanently without a recurring subscription.
+              </p>
+            </div>
+          </div>
+
+          {user.isPremium ? (
+            <Button variant="outline" size="sm" disabled>
+              Included in Premium
+            </Button>
+          ) : adFreePurchased ? (
+            <Button variant="outline" size="sm" disabled style={{ borderColor: '#10B981', color: '#34D399' }}>
+              ✓ Ads Removed
+            </Button>
+          ) : (
+            <Button
+              variant="blue"
+              size="sm"
+              loading={isPurchasingRemoveAds}
+              disabled={isProcessingTier !== null || isPurchasingRemoveAds}
+              onClick={handleRemoveAds}
+            >
+              {isPurchasingRemoveAds ? 'Processing...' : `Remove Ads (${removeAdsPriceLabel})`}
+            </Button>
+          )}
+        </div>
+
+        {/* Restore Purchases */}
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <button
+            type="button"
+            disabled={isRestoring}
+            onClick={handleRestore}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: 'none',
+              border: 'none',
+              color: 'var(--text-muted)',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: isRestoring ? 'default' : 'pointer',
+            }}
+          >
+            <RotateCcw size={13} />
+            <span>{isRestoring ? 'Restoring Google Play Purchases...' : 'Restore Google Play Purchases'}</span>
+          </button>
         </div>
       </div>
     </Modal>

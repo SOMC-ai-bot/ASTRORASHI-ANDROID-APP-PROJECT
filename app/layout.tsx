@@ -35,6 +35,9 @@ export const metadata: Metadata = {
     'transits',
     'kundli',
   ],
+  icons: {
+    icon: '/celestial-pattern.svg',
+  },
 };
 
 export default function RootLayout({

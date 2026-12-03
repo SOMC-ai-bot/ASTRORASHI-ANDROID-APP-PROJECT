@@ -8,11 +8,10 @@ import { useSubscription } from '@/lib/state/subscription-context';
 import { useAuth } from '@/lib/state/auth-context';
 import {
   Crown,
-  Calendar,
-  CreditCard,
   FileText,
   AlertTriangle,
   RotateCcw,
+  Ban,
 } from 'lucide-react';
 
 interface ManageSubscriptionModalProps {
@@ -31,28 +30,38 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
     currentPlan,
     userSubscription,
     billingHistory,
+    adFreePurchased,
+    hasAdFree,
     cancelSubscription,
     restorePurchases,
   } = useSubscription();
 
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   if (!isOpen) return null;
 
+  const isPlaySubscription = userSubscription?.paymentMethod === 'Google Play Billing';
+
   const handleRestore = async () => {
-    const success = await restorePurchases();
-    if (success) {
-      setRestoreMessage('Your active subscription has been restored!');
-    } else {
-      setRestoreMessage('No active subscription found to restore.');
+    setIsRestoring(true);
+    try {
+      const success = await restorePurchases();
+      if (success) {
+        setRestoreMessage('Your active Google Play purchases have been restored!');
+      } else {
+        setRestoreMessage('No active subscriptions or Remove Ads purchases found to restore.');
+      }
+      setTimeout(() => setRestoreMessage(null), 4000);
+    } finally {
+      setIsRestoring(false);
     }
-    setTimeout(() => setRestoreMessage(null), 3000);
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Subscription & Billing" maxWidth="560px">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <Modal isOpen={isOpen} onClose={onClose} title="Purchases, Subscription & Billing" maxWidth="560px">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
         {/* Active Plan Overview */}
         <div
           style={{
@@ -66,6 +75,8 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -87,7 +98,7 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  AstroNex {currentPlan.name}
+                  AstroRashi {currentPlan.name}
                 </h3>
                 <Badge variant={user.isPremium ? 'gold' : 'surface'} size="sm">
                   {user.isPremium ? 'Active' : 'Free'}
@@ -96,7 +107,9 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
 
               <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                 {userSubscription?.renewalDate
-                  ? `Next renewal: ${userSubscription.renewalDate} (₹${userSubscription.amount})`
+                  ? `Next renewal: ${userSubscription.renewalDate} (₹${userSubscription.amount} • ${userSubscription.paymentMethod})`
+                  : hasAdFree
+                  ? 'Free tier with permanent ad removal active'
                   : 'Free tier without recurring charges'}
               </p>
             </div>
@@ -110,9 +123,40 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
               onOpenPricing();
             }}
           >
-            {user.isPremium ? 'Change Plan' : 'Upgrade'}
+            {user.isPremium ? 'Change Plan' : hasAdFree ? 'Upgrade to Pro' : 'Upgrade / Remove Ads'}
           </Button>
         </div>
+
+        {/* Ad-Free Forever Status Card */}
+        {adFreePurchased && (
+          <div
+            style={{
+              padding: '14px 18px',
+              borderRadius: 'var(--radius-md)',
+              background: 'rgba(16, 185, 129, 0.1)',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Ban size={18} color="#34D399" />
+              <div>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>
+                  Remove Ads Forever (One-Time Purchase)
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+                  All Interstitial &amp; Inline Adaptive Banner ads are permanently disabled.
+                </div>
+              </div>
+            </div>
+            <Badge variant="green" size="sm">
+              Lifetime Active
+            </Badge>
+          </div>
+        )}
 
         {/* Restore Purchases / Status message */}
         {restoreMessage && (
@@ -124,7 +168,7 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
         {/* Billing Invoices History */}
         <div>
           <h4 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '10px' }}>
-            Billing & Invoices History
+            Billing &amp; Invoices History
           </h4>
 
           {billingHistory.length === 0 ? (
@@ -176,7 +220,11 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
         {/* Cancellation Section (if paid) */}
         {user.isPremium && (
           <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
-            {!isCancelConfirmOpen ? (
+            {isPlaySubscription ? (
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                Your subscription is billed via <strong style={{ color: '#FFFFFF' }}>Google Play Billing</strong>. To cancel or modify auto-renewal on Android, open <strong style={{ color: '#FFFFFF' }}>Google Play Store &rarr; Payments &amp; subscriptions &rarr; Subscriptions</strong>.
+              </div>
+            ) : !isCancelConfirmOpen ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
                   <h5 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
@@ -236,6 +284,8 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
         {/* Restore Purchases Action */}
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <button
+            type="button"
+            disabled={isRestoring}
             onClick={handleRestore}
             style={{
               display: 'flex',
@@ -245,11 +295,11 @@ export const ManageSubscriptionModal: React.FC<ManageSubscriptionModalProps> = (
               border: 'none',
               color: 'var(--text-muted)',
               fontSize: '12px',
-              cursor: 'pointer',
+              cursor: isRestoring ? 'default' : 'pointer',
             }}
           >
             <RotateCcw size={13} />
-            <span>Restore Previous Purchases</span>
+            <span>{isRestoring ? 'Restoring Purchases...' : 'Restore Previous Google Play Purchases'}</span>
           </button>
         </div>
       </div>

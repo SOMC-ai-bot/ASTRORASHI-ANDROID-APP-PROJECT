@@ -1,5 +1,10 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+import nextConstants from 'next/constants.js';
+
+const { PHASE_DEVELOPMENT_SERVER } = nextConstants;
+
+/** @type {(phase: string) => import('next').NextConfig} */
+const nextConfig = (phase) => ({
+  distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
   output: 'standalone',
   reactStrictMode: true,
   swcMinify: true,
@@ -29,6 +34,14 @@ const nextConfig = {
       },
     ];
   },
-};
+  async rewrites() {
+    return [
+      {
+        source: '/favicon.ico',
+        destination: '/celestial-pattern.svg',
+      },
+    ];
+  },
+});
 
 export default nextConfig;

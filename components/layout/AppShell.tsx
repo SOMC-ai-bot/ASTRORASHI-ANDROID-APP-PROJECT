@@ -20,12 +20,15 @@ import { ManageSubscriptionModal } from '@/components/subscription/ManageSubscri
 import { AIConsultantChatModal } from '@/components/consultants/AIConsultantChatModal';
 import { NotificationsDrawer } from '@/components/profile/NotificationsDrawer';
 import { AuthModal } from '@/components/auth/AuthModal';
+import { WebTestInterstitialModal } from '@/components/ads/WebTestInterstitialModal';
 import { useAuth } from '@/lib/state/auth-context';
 import { useChat } from '@/lib/state/chat-context';
+import { useConsultant } from '@/lib/state/consultant-context';
 import { useSubscription } from '@/lib/state/subscription-context';
+import { AdsManager } from '@/lib/ads/ads-manager';
 
 export const AppShell: React.FC = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAuthHydrated } = useAuth();
   // For non-logged-in participants, keep Home tab from main website.
   // Dashboard is only available when user is logged in or after registration.
   const [activeTab, setActiveTab] = useState<NavTab>(() => (isAuthenticated ? 'dashboard' : 'home'));
@@ -35,29 +38,79 @@ export const AppShell: React.FC = () => {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
   // Automatically transition to Dashboard on login, and back to Home on logout
-  const prevAuthRef = useRef(isAuthenticated);
+  const prevAuthRef = useRef<boolean | null>(null);
   useEffect(() => {
+    if (!isAuthHydrated) return;
+    if (prevAuthRef.current === null) {
+      prevAuthRef.current = isAuthenticated;
+      if (isAuthenticated && activeTab === 'home') {
+        setActiveTab('dashboard');
+      }
+      return;
+    }
     if (!prevAuthRef.current && isAuthenticated) {
+      AdsManager.recordAuthTransition();
       setActiveTab('dashboard');
     } else if (prevAuthRef.current && !isAuthenticated) {
+      AdsManager.recordAuthTransition();
       setActiveTab('home');
     }
     prevAuthRef.current = isAuthenticated;
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isAuthHydrated, activeTab]);
 
   // If unauthenticated user somehow lands on dashboard, redirect to home
   useEffect(() => {
-    if (!isAuthenticated && activeTab === 'dashboard') {
+    if (isAuthHydrated && !isAuthenticated && activeTab === 'dashboard') {
       setActiveTab('home');
     }
-  }, [isAuthenticated, activeTab]);
+  }, [isAuthHydrated, isAuthenticated, activeTab]);
 
   const { askAboutPlacement } = useChat();
+  const { openSpecialistModal } = useConsultant();
   const {
     isUpgradeModalOpen,
     requiredFeatureName,
     closeUpgradeModal,
   } = useSubscription();
+
+  // Initialize AdMob/UMP manager and synchronize active screen & protected flows
+  useEffect(() => {
+    void AdsManager.initialize();
+  }, []);
+
+  useEffect(() => {
+    const onOpenPricing = () => setIsPricingOpen(true);
+    window.addEventListener('astrorashi:open-pricing', onOpenPricing);
+    return () => window.removeEventListener('astrorashi:open-pricing', onOpenPricing);
+  }, []);
+
+  useEffect(() => {
+    AdsManager.setCurrentScreen(activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    AdsManager.setProtectedFlow('pricing', isPricingOpen);
+  }, [isPricingOpen]);
+
+  useEffect(() => {
+    AdsManager.setProtectedFlow('upgrade', isUpgradeModalOpen);
+  }, [isUpgradeModalOpen]);
+
+  useEffect(() => {
+    AdsManager.setProtectedFlow('manage_subscription', isManageSubOpen);
+  }, [isManageSubOpen]);
+
+  useEffect(() => {
+    AdsManager.setProtectedFlow('auth_modal', isAuthOpen);
+  }, [isAuthOpen]);
+
+  useEffect(() => {
+    AdsManager.setProtectedFlow('notifications_drawer', isNotificationsOpen);
+  }, [isNotificationsOpen]);
+
+  useEffect(() => {
+    AdsManager.setProtectedFlow('specialist_chat', openSpecialistModal);
+  }, [openSpecialistModal]);
 
   const handleTabChange = useCallback((tab: NavTab) => {
     setActiveTab(tab);
@@ -77,6 +130,7 @@ export const AppShell: React.FC = () => {
       <div className="stars-overlay" />
 
       {/* Global Subscription, Auth & Consultation Modals */}
+      <WebTestInterstitialModal />
       <PricingModal
         isOpen={isPricingOpen}
         onClose={() => setIsPricingOpen(false)}

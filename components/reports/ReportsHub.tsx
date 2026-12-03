@@ -10,6 +10,8 @@ import { useSubscription } from '@/lib/state/subscription-context';
 import { useAuth } from '@/lib/state/auth-context';
 import { generateAstrologyReport } from '@/lib/astrology-engine/reports-engine';
 import { ReportViewer } from './ReportViewer';
+import { InlineAdaptiveBanner } from '@/components/ads/InlineAdaptiveBanner';
+import { AdsManager } from '@/lib/ads/ads-manager';
 import {
   FileText,
   ChevronDown,
@@ -144,6 +146,7 @@ export const ReportsHub: React.FC<ReportsHubProps> = ({ onNavigateTab }) => {
   const { openUpgradeModal } = useSubscription();
 
   const [activeReport, setActiveReport] = useState<AstrologyReport | null>(null);
+  const [newlyGeneratedFreeReportId, setNewlyGeneratedFreeReportId] = useState<string | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
   const [hubTab, setHubTab] = useState<'catalogue' | 'my-reports'>('catalogue');
   const [myReports, setMyReports] = useState<AstrologyReport[]>([]);
@@ -202,19 +205,42 @@ export const ReportsHub: React.FC<ReportsHubProps> = ({ onNavigateTab }) => {
     const effectiveName = user?.name || activeProfile?.name || 'Cosmic Seeker';
     const report = generateAstrologyReport(natalChart, def.type, effectiveName);
     saveReportToStorage(report);
+    if (def.isFree) {
+      setNewlyGeneratedFreeReportId(report.id);
+    }
     setActiveReport(report);
   };
 
   const handleDownloadPdf = (report: AstrologyReport, e: React.MouseEvent) => {
     e.stopPropagation();
+    AdsManager.setProtectedFlow('pdf_export', true);
     setActiveReport(report);
     setTimeout(() => {
-      window.print();
+      try {
+        window.print();
+      } finally {
+        setTimeout(() => AdsManager.setProtectedFlow('pdf_export', false), 1500);
+      }
     }, 350);
   };
 
   if (activeReport) {
-    return <ReportViewer report={activeReport} onBack={() => setActiveReport(null)} />;
+    return (
+      <ReportViewer
+        report={activeReport}
+        onBack={() => {
+          const completedReportId = newlyGeneratedFreeReportId;
+          setActiveReport(null);
+          setNewlyGeneratedFreeReportId(null);
+          if (completedReportId) {
+            void AdsManager.showInterstitialAfterCompletion(
+              'reports',
+              `free_report_complete:${completedReportId}`
+            );
+          }
+        }}
+      />
+    );
   }
 
   const filteredReports = REPORT_CATALOGUE.filter((r) => {
@@ -692,6 +718,9 @@ export const ReportsHub: React.FC<ReportsHubProps> = ({ onNavigateTab }) => {
           })}
         </div>
       )}
+
+      {/* Inline Adaptive Banner (Free users only, collapses cleanly on Premium/offline) */}
+      <InlineAdaptiveBanner screen="reports" slotKey="reports_hub_footer" />
     </div>
   );
 };

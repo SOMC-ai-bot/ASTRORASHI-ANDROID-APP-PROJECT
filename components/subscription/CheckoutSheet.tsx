@@ -229,7 +229,7 @@ export const CheckoutSheet: React.FC<CheckoutSheetProps> = ({
           {/* Security Guarantee */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
             <ShieldCheck size={16} color="#34C759" />
-            <span>256-Bit SSL Encrypted Razorpay Gateway • Instant Activation</span>
+            <span>256-Bit SSL Encrypted Checkout • Instant Activation</span>
           </div>
 
           <Button

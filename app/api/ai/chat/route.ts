@@ -3,6 +3,8 @@ import { defaultAIProvider } from '@/lib/ai/fallback';
 import { classifyIntent } from '@/lib/ai/routing';
 import { AICompletionRequest } from '@/lib/ai/provider';
 
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest) {
   try {
     const body: AICompletionRequest = await req.json();
@@ -56,6 +58,9 @@ export async function POST(req: NextRequest) {
     } else if (rawMsg.includes('RESOURCE_EXHAUSTED') || rawMsg.includes('429')) {
       status = 429;
       clientMessage = 'AI quota limit reached temporarily. Please try again in a moment.';
+    } else if (rawMsg.includes('MODEL_TIMEOUT') || rawMsg.includes('503') || rawMsg.includes('UNAVAILABLE')) {
+      status = 503;
+      clientMessage = 'The AI astrologer is temporarily busy. Please try sending your question again in a moment.';
     } else if (rawMsg.includes('NOT_FOUND') || rawMsg.includes('404')) {
       status = 404;
       clientMessage = 'Requested AI model endpoint was not found.';

@@ -46,6 +46,8 @@ interface ExpertAstrologerChatDrawerProps {
   bookingData: BookingFormData | null;
 }
 
+const TOTAL_SESSION_SECONDS = 15 * 60; // 900 seconds
+
 export const ExpertAstrologerChatDrawer: React.FC<ExpertAstrologerChatDrawerProps> = ({
   isOpen,
   onClose,
@@ -57,7 +59,6 @@ export const ExpertAstrologerChatDrawer: React.FC<ExpertAstrologerChatDrawerProp
   const { openUpgradeModal } = useSubscription();
 
   // Consultation Session Timer: 15 minutes (900 seconds)
-  const TOTAL_SESSION_SECONDS = 15 * 60; // 900 seconds
   const [secondsRemaining, setSecondsRemaining] = useState<number>(TOTAL_SESSION_SECONDS);
   const [isSessionActive, setIsSessionActive] = useState<boolean>(true);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -89,7 +90,15 @@ export const ExpertAstrologerChatDrawer: React.FC<ExpertAstrologerChatDrawerProp
       };
       setMessages([initialGreeting]);
     }
-  }, [isOpen, expert, bookingData]);
+  }, [
+    isOpen,
+    expert,
+    bookingData,
+    activeProfile.name,
+    activeProfile.birthDate,
+    activeProfile.birthTime,
+    activeProfile.gender,
+  ]);
 
   // Countdown 15-Minute Timer
   useEffect(() => {

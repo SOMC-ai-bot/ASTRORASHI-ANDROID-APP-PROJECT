@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { AstroRashiLogo } from '@/components/brand/AstroRashiLogo';
 import { Sparkles, ArrowRight } from 'lucide-react';
 
@@ -12,14 +12,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
   const [isExiting, setIsExiting] = useState(false);
   const completedRef = useRef(false);
 
-  const handleFinish = () => {
+  const handleFinish = useCallback(() => {
     if (completedRef.current) return;
     completedRef.current = true;
     setIsExiting(true);
     setTimeout(() => {
       onComplete();
     }, 180);
-  };
+  }, [onComplete]);
 
   useEffect(() => {
     // Automatically advance into the application after 1.4 seconds
@@ -35,7 +35,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       clearTimeout(exitTimer);
       clearTimeout(completeTimer);
     };
-  }, []);
+  }, [handleFinish]);
 
   return (
     <div

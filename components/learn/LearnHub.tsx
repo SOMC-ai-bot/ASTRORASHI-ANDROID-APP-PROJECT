@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { LEARNING_ARTICLES, GLOSSARY_ENTRIES } from '@/lib/astrology-engine/learn-data';
 import { LearningArticle, GlossaryEntry } from '@/types';
 import { useConsultant } from '@/lib/state/consultant-context';
+import { InlineAdaptiveBanner } from '@/components/ads/InlineAdaptiveBanner';
 import {
   BookOpen,
   Search,
@@ -458,6 +459,8 @@ export const LearnHub: React.FC = () => {
             Discuss with Astrologer
           </Button>
         </div>
+
+        <InlineAdaptiveBanner screen="learn" slotKey={`learn_article_${activeArticle.id}`} />
       </div>
     );
   }
@@ -657,6 +660,8 @@ export const LearnHub: React.FC = () => {
           ))}
         </div>
       )}
+
+      <InlineAdaptiveBanner screen="learn" slotKey="learn_hub_footer" />
     </div>
   );
 };

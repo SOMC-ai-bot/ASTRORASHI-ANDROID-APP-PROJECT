@@ -4,4 +4,6 @@
     <string name="title_activity_main">AstroNex</string>
     <string name="package_name">com.astronex.app</string>
     <string name="custom_url_scheme">com.astronex.app</string>
+    <!-- Official Google AdMob Test App ID (replace with production App ID before store release) -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

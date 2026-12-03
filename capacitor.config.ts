@@ -17,8 +17,6 @@ const config: CapacitorConfig = {
       '*.firebaseapp.com',
       '*.googleapis.com',
       'accounts.google.com',
-      'checkout.razorpay.com',
-      'api.razorpay.com',
     ],
   },
   android: {

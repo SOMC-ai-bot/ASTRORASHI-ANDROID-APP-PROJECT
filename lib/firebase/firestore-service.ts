@@ -6,6 +6,7 @@ import {
   collection,
   addDoc,
   getDocs,
+  deleteDoc,
   query,
   orderBy,
   limit,
@@ -17,6 +18,16 @@ import { UserProfile, UserFamilyProfile } from '@/types';
 const USERS_COLLECTION = 'users';
 const CALCULATIONS_COLLECTION = 'calculations';
 const FAMILY_PROFILES_COLLECTION = 'family_profiles';
+
+function stripUndefined<T extends Record<string, any>>(obj: T): Record<string, any> {
+  const clean: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      clean[key] = value;
+    }
+  }
+  return clean;
+}
 
 /**
  * Persist or merge user profile document in Firestore
@@ -34,7 +45,7 @@ export async function saveUserProfileToFirestore(
     await setDoc(
       userRef,
       {
-        ...profile,
+        ...stripUndefined(profile),
         updatedAt: serverTimestamp(),
       },
       { merge: true }
@@ -90,8 +101,8 @@ export async function saveCalculationToFirestore(
       calculationType,
       title,
       summary,
-      inputData,
-      resultData,
+      inputData: inputData ?? null,
+      resultData: resultData ?? null,
       createdAt: serverTimestamp(),
     });
     return docRef.id;
@@ -143,12 +154,41 @@ export async function saveFamilyProfileToFirestore(
       familyProfile.id
     );
     await setDoc(famRef, {
-      ...familyProfile,
+      ...stripUndefined(familyProfile),
       updatedAt: serverTimestamp(),
     });
     return true;
   } catch (error) {
     console.warn('Firestore: Error saving family profile:', error);
+    return false;
+  }
+}
+
+/**
+ * Permanently delete user profile document and nested subcollections from Firestore
+ */
+export async function deleteUserDataFromFirestore(userId: string): Promise<boolean> {
+  if (!isFirebaseConfigured || !userId) {
+    return false;
+  }
+
+  try {
+    const subcollections = [CALCULATIONS_COLLECTION, FAMILY_PROFILES_COLLECTION];
+    for (const sub of subcollections) {
+      try {
+        const subRef = collection(firestore, USERS_COLLECTION, userId, sub);
+        const snap = await getDocs(subRef);
+        await Promise.allSettled(snap.docs.map((docSnap) => deleteDoc(docSnap.ref)));
+      } catch (subErr) {
+        console.warn(`Firestore: Could not clear subcollection ${sub}:`, subErr);
+      }
+    }
+
+    const userRef = doc(firestore, USERS_COLLECTION, userId);
+    await deleteDoc(userRef);
+    return true;
+  } catch (error) {
+    console.warn('Firestore: Error deleting user data:', error);
     return false;
   }
 }

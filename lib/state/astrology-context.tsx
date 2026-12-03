@@ -64,7 +64,7 @@ export function AstrologyProvider({ children }: { children: React.ReactNode }) {
         return prev;
       });
     }
-  }, [user.id, user.name, user.birthDate, user.birthTime, user.birthPlace, user.latitude, user.longitude, user.gender, user.avatarUrl]);
+  }, [user]);
 
   const activeProfile = useMemo(() => {
     return familyProfiles.find((p) => p.id === activeProfileId) || familyProfiles[0] || INITIAL_DEFAULT_PROFILE;

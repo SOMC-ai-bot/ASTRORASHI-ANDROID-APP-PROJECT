@@ -506,38 +506,46 @@ export const CompanyPolicyModal: React.FC<CompanyPolicyModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '12px' }}>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: '#F97316', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                  EFFECTIVE DATE: 15-11-2026
+                  EFFECTIVE DATE: 29-11-2026
                 </span>
                 <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#FFFFFF', margin: '4px 0 0' }}>
-                  Privacy Policy
+                  Privacy Policy (Google Play &amp; Web)
                 </h2>
               </div>
 
               <div>
                 <h4 style={{ color: '#FFFFFF', margin: '0 0 4px', fontSize: '14px' }}>1. Information We Collect</h4>
                 <p style={{ margin: 0 }}>
-                  We collect account credentials (name, email), birth coordinates (date, time, place), platform preferences, and AI conversation queries to compute birth charts and deliver astrologer responses.
+                  AstroNex collects account details (name, email), optional birth coordinates (date, time, place), optional runtime location for local Panchang lookup, AI chat prompts, Google Play Billing verification tokens, and (for Free users only) Google Advertising ID via AdMob.
                 </p>
               </div>
 
               <div>
-                <h4 style={{ color: '#FFFFFF', margin: '0 0 4px', fontSize: '14px' }}>2. AI Processing Safeguards</h4>
+                <h4 style={{ color: '#FFFFFF', margin: '0 0 4px', fontSize: '14px' }}>2. Advertising, UMP Consent &amp; Premium Ad-Free</h4>
                 <p style={{ margin: 0 }}>
-                  AI queries are processed through high-security, privacy-compliant AI endpoints. We do not use your birth chart or conversation logs to train generalized public foundation models.
+                  Google AdMob ads are shown exclusively to Free-tier users subject to Google UMP consent preferences. Verified Premium users receive a completely ad-free experience with AdMob disabled.
                 </p>
               </div>
 
               <div>
-                <h4 style={{ color: '#FFFFFF', margin: '0 0 4px', fontSize: '14px' }}>3. Zero Third-Party Sale of Personal Data</h4>
+                <h4 style={{ color: '#FFFFFF', margin: '0 0 4px', fontSize: '14px' }}>3. AI Safeguards &amp; Zero Sale of Data</h4>
                 <p style={{ margin: 0 }}>
-                  We enforce a strict policy: <strong>We do not sell users&apos; personal birth details</strong> or contact information to commercial advertising exchanges under any circumstance.
+                  AI queries run over encrypted TLS server endpoints and personal birth details are never used to train public models. <strong>We do not sell users&apos; personal information or birth details.</strong>
                 </p>
               </div>
 
               <div>
-                <h4 style={{ color: '#FFFFFF', margin: '0 0 4px', fontSize: '14px' }}>4. Data Security</h4>
+                <h4 style={{ color: '#FFFFFF', margin: '0 0 4px', fontSize: '14px' }}>4. Encryption &amp; Account Deletion</h4>
                 <p style={{ margin: 0 }}>
-                  All network traffic is encrypted via 256-bit TLS/SSL protocols. Critical session credentials and database tokens are kept in secured encrypted vaults.
+                  All traffic is encrypted in transit via HTTPS/TLS. You can request permanent account and data deletion anytime at{' '}
+                  <Link href="/your-data-privacy" onClick={onClose} style={{ color: '#F97316', textDecoration: 'underline' }}>
+                    /your-data-privacy
+                  </Link>{' '}
+                  or read the full policy at{' '}
+                  <Link href="/privacy-policy" onClick={onClose} style={{ color: '#F97316', textDecoration: 'underline' }}>
+                    /privacy-policy
+                  </Link>
+                  .
                 </p>
               </div>
             </div>

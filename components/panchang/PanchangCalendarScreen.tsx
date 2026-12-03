@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { TITHI_NAMES } from '@/lib/astrology-engine/panchang';
 import { NAKSHATRAS } from '@/lib/astrology-engine/nakshatra';
+import { InlineAdaptiveBanner } from '@/components/ads/InlineAdaptiveBanner';
 
 interface PanchangCalendarScreenProps {
   onSelectDate?: (date: Date) => void;
@@ -745,6 +746,8 @@ export const PanchangCalendarScreen: React.FC<PanchangCalendarScreenProps> = ({
           </div>
         </div>
       )}
+
+      <InlineAdaptiveBanner screen="panchang" slotKey="panchang_footer" />
 
       <style jsx>{`
         @media (max-width: 640px) {

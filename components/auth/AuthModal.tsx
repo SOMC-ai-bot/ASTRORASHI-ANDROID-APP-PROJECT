@@ -47,11 +47,11 @@ const StarField: React.FC = () => (
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const { socialLogin, sendEmailSignInLink } = useAuth();
 
-  const [email, setEmail]           = useState('');
+  const [email, setEmail]             = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg]     = useState<string | null>(null);
-  const [step, setStep]             = useState<'form' | 'link-sent'>('form');
-  const [visible, setVisible]       = useState(false);
+  const [errorMsg, setErrorMsg]       = useState<string | null>(null);
+  const [step, setStep]               = useState<'form' | 'link-sent'>('form');
+  const [visible, setVisible]         = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -67,7 +67,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  // Send Firebase Email Magic Link
+  // Send Firebase Passwordless Magic Link to email
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = email.trim().toLowerCase();
@@ -75,6 +75,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       setErrorMsg('Please enter a valid email address.');
       return;
     }
+
     setErrorMsg(null);
     setIsSubmitting(true);
     try {
@@ -292,7 +293,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           <div style={{
             flex:1, background:'linear-gradient(180deg,#130c2e 0%,#0c0b1e 100%)',
             display:'flex', flexDirection:'column', justifyContent:'center',
-            padding:'40px 36px', position:'relative', boxSizing:'border-box',
+            padding:'36px 32px', position:'relative', boxSizing:'border-box',
             animation: visible ? 'ar-right .5s .15s ease both' : 'none',
           }} className="auth-right-form">
             <button className="ar-close-btn" onClick={onClose} style={{ position:'absolute', top:'16px', right:'16px' }}>
@@ -301,12 +302,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
             {step === 'form' ? (
               <>
-                <h1 style={{ margin:'0 0 6px', fontSize:'34px', fontWeight:900, color:'#fff', letterSpacing:'.03em' }}>SIGN IN</h1>
-                <p style={{ margin:'0 0 26px', fontSize:'13px', color:'rgba(255,255,255,.45)' }}>Sign in with email address</p>
+                <h1 style={{ margin:'0 0 6px', fontSize:'32px', fontWeight:900, color:'#fff', letterSpacing:'.03em' }}>SIGN IN</h1>
+                <p style={{ margin:'0 0 22px', fontSize:'13.5px', color:'rgba(255,255,255,.45)' }}>Sign in with email address</p>
 
                 {/* Error message */}
                 {errorMsg && (
-                  <div style={{ display:'flex', alignItems:'flex-start', gap:'8px', padding:'10px 14px', background:'rgba(239,68,68,.12)', border:'1px solid rgba(239,68,68,.28)', borderRadius:'10px', color:'#FCA5A5', fontSize:'12.5px', marginBottom:'14px' }}>
+                  <div style={{ display:'flex', alignItems:'flex-start', gap:'8px', padding:'10px 14px', background:'rgba(239,68,68,.12)', border:'1px solid rgba(239,68,68,.28)', borderRadius:'10px', color:'#FCA5A5', fontSize:'12px', marginBottom:'14px', lineHeight:1.45, wordBreak:'break-word' }}>
                     <AlertCircle size={15} style={{ flexShrink:0, marginTop:'1px' }} />
                     <span>{errorMsg}</span>
                   </div>
@@ -328,6 +329,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                       required
                     />
                   </div>
+
                   <button type="submit" disabled={isSubmitting} className="ar-signup-btn">
                     {isSubmitting
                       ? <><Loader2 size={17} className="animate-spin" /><span>Sending sign-in link...</span></>
@@ -342,7 +344,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 </div>
 
                 {/* Social buttons */}
-                <div style={{ display:'flex', gap:'10px', marginBottom:'20px' }}>
+                <div style={{ display:'flex', gap:'10px', marginBottom:'16px' }}>
                   <button className="ar-social-btn" type="button" onClick={handleGoogle} disabled={isSubmitting}>
                     <svg width="17" height="17" viewBox="0 0 24 24">
                       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -361,7 +363,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 </div>
 
                 <p style={{ margin:0, fontSize:'11.5px', color:'rgba(255,255,255,.28)', lineHeight:1.55 }}>
-                  By registering you with our{' '}
+                  By registering you agree to our{' '}
                   <span style={{ color:'#A78BFA', cursor:'pointer', textDecoration:'underline' }}>Terms and Conditions</span>
                 </p>
               </>

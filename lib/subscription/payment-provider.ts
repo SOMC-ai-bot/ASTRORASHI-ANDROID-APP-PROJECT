@@ -9,6 +9,8 @@ import {
 } from '@/types';
 import { getPlanByTier } from './plans';
 
+import { PLAY_BILLING_CONFIG } from './play-billing-config';
+
 export interface CheckoutSessionRequest {
   userId: string;
   tier: PlanTier;
@@ -32,17 +34,28 @@ export interface PaymentProvider {
     subscription: UserSubscription;
     invoice: BillingInvoice;
   }>;
+  createRemoveAdsReceipt(params: {
+    userId: string;
+    method: PaymentMethodType;
+    playPurchaseToken?: string;
+    playProductId?: string;
+  }): Promise<{
+    success: boolean;
+    invoice: BillingInvoice;
+    productId: string;
+    purchaseToken: string;
+  }>;
 }
 
-class RazorpayIndiaPaymentProvider implements PaymentProvider {
-  name = 'Razorpay India Payment Gateway';
+class DirectPaymentProvider implements PaymentProvider {
+  name = 'AstroRashi Billing & Play Store Provider';
 
   async createCheckoutSession(request: CheckoutSessionRequest): Promise<CheckoutSessionResponse> {
     const plan = getPlanByTier(request.tier);
     const amount = request.billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
 
     const transactionId = 'txn_' + Date.now();
-    const orderId = 'order_rzp_' + Math.random().toString(36).substring(2, 10);
+    const orderId = 'order_' + Math.random().toString(36).substring(2, 10);
 
     return {
       transactionId,
@@ -50,7 +63,7 @@ class RazorpayIndiaPaymentProvider implements PaymentProvider {
       amount,
       currency: '₹',
       status: 'pending',
-      availableMethods: ['UPI', 'Card', 'NetBanking', 'Wallet'],
+      availableMethods: ['GooglePlay', 'UPI', 'Card', 'NetBanking', 'Wallet'],
     };
   }
 
@@ -59,23 +72,21 @@ class RazorpayIndiaPaymentProvider implements PaymentProvider {
     subscription: UserSubscription;
     invoice: BillingInvoice;
   }> {
-    // In production, this verifies webhook signatures with Razorpay / Stripe
-    // Here we simulate the authoritative server-side fulfillment
     const now = new Date();
     const oneMonthLater = new Date(now.getTime() + 30 * 86400000);
 
     const subscription: UserSubscription = {
       id: 'sub_' + Math.random().toString(36).substring(2, 9),
       userId: 'usr_astronex_demo',
-      tier: 'basic', // populated by caller
+      tier: 'premium', // populated by caller
       billingCycle: 'monthly',
       status: 'active',
       startDate: now.toISOString().split('T')[0],
       renewalDate: oneMonthLater.toISOString().split('T')[0],
       autoRenew: true,
       currency: '₹',
-      amount: 199,
-      paymentMethod: 'UPI (Google Pay / PhonePe)',
+      amount: PLAY_BILLING_CONFIG.PREMIUM_SUBSCRIPTION.fallbackMonthlyPrice,
+      paymentMethod: 'UPI / Web Preview',
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
     };
@@ -84,11 +95,11 @@ class RazorpayIndiaPaymentProvider implements PaymentProvider {
       id: 'inv_' + Date.now(),
       transactionId,
       date: now.toISOString().split('T')[0],
-      planName: 'AstroNex Basic',
-      amount: 199,
+      planName: 'AstroRashi Premium',
+      amount: PLAY_BILLING_CONFIG.PREMIUM_SUBSCRIPTION.fallbackMonthlyPrice,
       currency: '₹',
       status: 'Paid',
-      invoiceNumber: 'INV-ANX-' + Math.floor(100000 + Math.random() * 900000),
+      invoiceNumber: 'INV-AR-' + Math.floor(100000 + Math.random() * 900000),
     };
 
     return {
@@ -98,49 +109,40 @@ class RazorpayIndiaPaymentProvider implements PaymentProvider {
     };
   }
 
-  async openRazorpayCheckout(options: {
-    amountInRupees: number;
-    name: string;
-    description: string;
-    userEmail?: string;
-    userPhone?: string;
-    notes?: Record<string, any>;
-  }): Promise<{ razorpay_payment_id: string }> {
-    const key = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_TnJRQr8BQWUmh7';
-    if (typeof window !== 'undefined' && (window as any).Razorpay) {
-      return new Promise((resolve, reject) => {
-        const rzp = new (window as any).Razorpay({
-          key,
-          amount: options.amountInRupees * 100,
-          currency: 'INR',
-          name: 'AstroNex',
-          description: options.description,
-          prefill: {
-            email: options.userEmail,
-            contact: options.userPhone,
-          },
-          theme: {
-            color: '#F59E0B',
-          },
-          handler: (response: any) => {
-            resolve(response);
-          },
-          modal: {
-            ondismiss: () => {
-              reject(new Error('Payment cancelled by user'));
-            },
-          },
-        });
-        rzp.open();
-      });
-    }
+  async createRemoveAdsReceipt(params: {
+    userId: string;
+    method: PaymentMethodType;
+    playPurchaseToken?: string;
+    playProductId?: string;
+  }): Promise<{
+    success: boolean;
+    invoice: BillingInvoice;
+    productId: string;
+    purchaseToken: string;
+  }> {
+    const now = new Date();
+    const productId = params.playProductId || PLAY_BILLING_CONFIG.REMOVE_ADS_PRODUCT.productId;
+    const purchaseToken =
+      params.playPurchaseToken || `iap_web_remove_ads_${Date.now()}`;
 
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({ razorpay_payment_id: 'pay_sim_' + Date.now() });
-      }, 500);
-    });
+    const invoice: BillingInvoice = {
+      id: 'inv_adfree_' + Date.now(),
+      transactionId: purchaseToken,
+      date: now.toISOString().split('T')[0],
+      planName: `${PLAY_BILLING_CONFIG.REMOVE_ADS_PRODUCT.name} (One-Time IAP)`,
+      amount: PLAY_BILLING_CONFIG.REMOVE_ADS_PRODUCT.fallbackPrice,
+      currency: '₹',
+      status: 'Paid',
+      invoiceNumber: 'INV-IAP-' + Math.floor(100000 + Math.random() * 900000),
+    };
+
+    return {
+      success: true,
+      invoice,
+      productId,
+      purchaseToken,
+    };
   }
 }
 
-export const paymentProvider = new RazorpayIndiaPaymentProvider();
+export const paymentProvider = new DirectPaymentProvider();

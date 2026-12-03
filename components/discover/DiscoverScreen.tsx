@@ -85,13 +85,17 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '36px', paddingBottom: '90px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '36px', paddingBottom: '90px', width: '100%', maxWidth: '100%', minWidth: 0 }}>
       {/* 1. EXACT TEMPLATE HERO 1: Centered Classical Heading */}
       <div
         style={{
           textAlign: 'center',
           padding: '40px 16px 20px',
           position: 'relative',
+          width: '100%',
+          maxWidth: '100%',
+          minWidth: 0,
+          boxSizing: 'border-box',
         }}
       >
         <span
@@ -112,19 +116,22 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         <h1
           style={{
             fontFamily: 'var(--font-display), serif',
-            fontSize: '44px',
+            fontSize: 'clamp(22px, 6.5vw, 44px)',
             fontWeight: 800,
-            letterSpacing: '0.05em',
+            letterSpacing: '0.03em',
             color: '#FFFFFF',
-            lineHeight: 1.15,
+            lineHeight: 1.18,
             marginBottom: '14px',
             textShadow: '0 0 40px rgba(168, 85, 247, 0.45)',
+            maxWidth: '100%',
+            overflowWrap: 'break-word',
+            wordBreak: 'break-word',
           }}
         >
           Vedic Wisdom & Astrological Readings
         </h1>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px', maxWidth: '100%' }}>
           <Badge variant="orange" size="sm" dot>
             {mounted ? timeInfo.formattedDate : 'Sunday, Sep 27'}
           </Badge>
