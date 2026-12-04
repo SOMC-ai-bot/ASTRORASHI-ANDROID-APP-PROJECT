@@ -1,9 +1,42 @@
 apply plugin: 'com.android.application'
 
-def keystorePropertiesFile = rootProject.file("keystore.properties")
-def keystoreProperties = new Properties()
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+// Dedicated Gradle task to validate release signing properties and keystore existence
+task validateReleaseSigning {
+    doLast {
+        def keystorePropertiesFile = rootProject.file("keystore.properties")
+        if (!keystorePropertiesFile.exists()) {
+            throw new org.gradle.api.GradleException(
+                "Release signing validation failed: 'android/keystore.properties' not found.\n" +
+                "Please copy android/keystore.properties.example to android/keystore.properties and configure your release keystore credentials."
+            )
+        }
+        def props = new Properties()
+        props.load(new FileInputStream(keystorePropertiesFile))
+
+        def storeFile = props.getProperty("storeFile")?.trim()
+        def storePassword = props.getProperty("storePassword")?.trim()
+        def keyAlias = props.getProperty("keyAlias")?.trim()
+        def keyPassword = props.getProperty("keyPassword")?.trim()
+
+        def missing = []
+        if (!storeFile) missing.add("storeFile")
+        if (!storePassword) missing.add("storePassword")
+        if (!keyAlias) missing.add("keyAlias")
+        if (!keyPassword) missing.add("keyPassword")
+
+        if (!missing.isEmpty()) {
+            throw new org.gradle.api.GradleException(
+                "Release signing validation failed: The following required properties are missing or blank in android/keystore.properties: " + missing.join(", ")
+            )
+        }
+
+        def keystoreFile = rootProject.file(storeFile)
+        if (!keystoreFile.exists()) {
+            throw new org.gradle.api.GradleException(
+                "Release signing validation failed: Keystore file specified in storeFile ('" + storeFile + "') does not exist at path: " + keystoreFile.absolutePath
+            )
+        }
+    }
 }
 
 android {
@@ -25,11 +58,18 @@ android {
     signingConfigs {
         release {
             def resolvedStoreFile = keystoreProperties['storeFile'] ?: System.getenv('ANDROID_KEYSTORE_FILE')
-            if (resolvedStoreFile) {
-                storeFile rootProject.file(resolvedStoreFile)
-                storePassword keystoreProperties['storePassword'] ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
-                keyAlias keystoreProperties['keyAlias'] ?: System.getenv('ANDROID_KEY_ALIAS')
-                keyPassword keystoreProperties['keyPassword'] ?: System.getenv('ANDROID_KEY_PASSWORD')
+            def resolvedStorePassword = keystoreProperties['storePassword'] ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            def resolvedKeyAlias = keystoreProperties['keyAlias'] ?: System.getenv('ANDROID_KEY_ALIAS')
+            def resolvedKeyPassword = keystoreProperties['keyPassword'] ?: System.getenv('ANDROID_KEY_PASSWORD')
+
+            if (resolvedStoreFile && resolvedStorePassword && resolvedKeyAlias && resolvedKeyPassword) {
+                def fileObj = rootProject.file(resolvedStoreFile)
+                if (fileObj.exists()) {
+                    storeFile fileObj
+                    storePassword resolvedStorePassword
+                    keyAlias resolvedKeyAlias
+                    keyPassword resolvedKeyPassword
+                }
             }
         }
     }
@@ -40,6 +80,24 @@ android {
             if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
                 signingConfig signingConfigs.release
             }
+        }
+    }
+}
+
+// Wire validateReleaseSigning to all release artifact tasks (bundleRelease, assembleRelease, etc.)
+tasks.matching { it.name.toLowerCase().contains("release") }.configureEach { task ->
+    task.dependsOn("validateReleaseSigning")
+}
+
+// Wire validateReleaseSigning to aggregate tasks when release variants are built
+android.applicationVariants.all { variant ->
+    if (variant.buildType.name == "release") {
+        variant.assembleProvider.configure { task ->
+            task.dependsOn("validateReleaseSigning")
+        }
+        def bundleTaskName = "bundle${variant.name.capitalize()}"
+        tasks.matching { it.name == bundleTaskName }.configureEach { task ->
+            task.dependsOn("validateReleaseSigning")
         }
     }
 }
@@ -66,7 +124,7 @@ dependencies {
     // Google User Messaging Platform (UMP) Consent SDK
     implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
     // Google Play Billing Library for verified Premium subscription entitlements
-    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.android.billingclient:billing:9.1.0'
 }
 
 apply from: 'capacitor.build.gradle'

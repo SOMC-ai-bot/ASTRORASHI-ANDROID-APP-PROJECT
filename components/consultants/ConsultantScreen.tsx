@@ -27,6 +27,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { FullExpertChatScreen } from './FullExpertChatScreen';
+import { getNativeAstroAdsPlugin } from '@/lib/ads/native-bridge';
 
 export interface BookingFormData {
   fullName: string;
@@ -175,8 +176,10 @@ export const ConsultantScreen: React.FC<ConsultantScreenProps> = ({ onTabChange,
     setFormError(null);
   };
 
-  // Submit booking & directly transition into the full-sized expert chat interface
-  const handleConfirmAndStartChat = (e: React.FormEvent) => {
+  // Submit booking & launch Google Play Billing checkout for expert consultation if not premium
+  const [isProcessingPlayBilling, setIsProcessingPlayBilling] = useState(false);
+
+  const handleConfirmAndStartChat = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim()) {
       setFormError('Please enter your full name');
@@ -202,16 +205,63 @@ export const ConsultantScreen: React.FC<ConsultantScreenProps> = ({ onTabChange,
     const targetExpert = bookingExpert;
     if (!targetExpert) return;
 
-    // Save booked session
-    const updated = { ...bookedSessions, [targetExpert.id]: data };
-    setBookedSessions(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('astronex_booked_expert_sessions', JSON.stringify(updated));
+    // If user is VIP/Premium, consultation is free with plan
+    if (user.isPremium) {
+      const updated = { ...bookedSessions, [targetExpert.id]: data };
+      setBookedSessions(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('astronex_booked_expert_sessions', JSON.stringify(updated));
+      }
+      setBookingExpert(null);
+      setActiveBookingData(data);
+      setActiveFullChatExpert(targetExpert);
+      return;
     }
 
-    setBookingExpert(null);
-    setActiveBookingData(data);
-    setActiveFullChatExpert(targetExpert);
+    // Free user: invoke Google Play Console in-app purchase for this expert
+    setIsProcessingPlayBilling(true);
+    setFormError(null);
+
+    try {
+      const productIdMap: Record<string, string> = {
+        'exp-radhakant': 'astrorashi_consult_radhakant',
+        'exp-meenakshi': 'astrorashi_consult_meenakshi',
+        'exp-somnath': 'astrorashi_consult_somnath',
+        'exp-devendra': 'astrorashi_consult_devendra',
+      };
+      const productId = productIdMap[targetExpert.id] || 'astrorashi_consult_radhakant';
+
+      const plugin = getNativeAstroAdsPlugin();
+      if (plugin) {
+        const playRes = await plugin.launchPlayPurchase({
+          productId,
+          productType: 'inapp',
+        });
+
+        if (!playRes.success) {
+          if (!playRes.cancelled) {
+            setFormError(playRes.message || 'Google Play consultation purchase could not be completed.');
+          }
+          setIsProcessingPlayBilling(false);
+          return;
+        }
+      }
+
+      // Success (native Google Play purchase verified or web preview simulation)
+      const updated = { ...bookedSessions, [targetExpert.id]: data };
+      setBookedSessions(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('astronex_booked_expert_sessions', JSON.stringify(updated));
+      }
+
+      setBookingExpert(null);
+      setActiveBookingData(data);
+      setActiveFullChatExpert(targetExpert);
+    } catch (err: any) {
+      setFormError(err?.message || 'Unable to process Google Play purchase for consultation.');
+    } finally {
+      setIsProcessingPlayBilling(false);
+    }
   };
 
   // Resume active chat if already booked
@@ -829,9 +879,15 @@ export const ConsultantScreen: React.FC<ConsultantScreenProps> = ({ onTabChange,
                   variant="orange"
                   size="md"
                   fullWidth
+                  loading={isProcessingPlayBilling}
+                  disabled={isProcessingPlayBilling}
                   icon={<Sparkles size={16} />}
                 >
-                  {user.isPremium ? 'Start Consultation (Free)' : `Confirm & Pay ₹${bookingExpert.pricingPerSession}`}
+                  {isProcessingPlayBilling
+                    ? 'Opening Google Play...'
+                    : user.isPremium
+                    ? 'Start Consultation (Free)'
+                    : `Confirm & Pay ₹${bookingExpert.pricingPerSession} (Google Play)`}
                 </Button>
               </div>
             </form>
